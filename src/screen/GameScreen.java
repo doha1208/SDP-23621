@@ -20,6 +20,7 @@ import engine.ControlKeys;
 import engine.Cooldown;
 import engine.Core;
 import engine.DrawManager;
+import engine.FreezeWave;
 import engine.HudGainEffect;
 import engine.ShipConfig;
 import engine.CurrencyManager;
@@ -214,6 +215,8 @@ public class GameScreen extends Screen {
 	private long achievementPopupStartedAt;
 	/** Set of all bullets fired by on screen ships. */
 	private Set<Bullet> bullets;
+	/** Icy shockwave across the field when the freeze item is taken. */
+	private final FreezeWave freezeWave = new FreezeWave();
 	/** "+N" beside the gold counter when gold comes in. */
 	private final HudGainEffect goldGain = new HudGainEffect(Color.YELLOW);
 	/** Coins picked up since this level (or its last restart) began. They
@@ -1044,6 +1047,8 @@ public class GameScreen extends Screen {
 			this.meteors.draw(drawManager); // VFX TEAM (Effection): draws the meteor and its diamonds
 			// HUD must stay still: remove shake offset.
 			drawManager.setWorldOffset(0, 0);
+			drawManager.drawFreezeWave(this, this.freezeWave,
+					SEPARATION_LINE_HEIGHT);
 		}
 
 		// Interface. A solid band behind the score bar, down to where the
@@ -1514,8 +1519,13 @@ public class GameScreen extends Screen {
 	private void handleItemEvents() {
 		for (ItemEvent event : this.items.drainEvents()) {
 			if (event.type == EventType.ITEM_COLLECTED
-					|| event.type == EventType.ITEM_USED)
+					|| event.type == EventType.ITEM_USED) {
 				ItemSounds.play(event.itemId);
+				// Freeze sends a shockwave from the ship over the field.
+				if ("freeze".equals(event.itemId))
+					this.freezeWave.trigger((int) playerCenterX(),
+							(int) playerCenterY());
+			}
 		}
 	}
 

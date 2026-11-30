@@ -486,6 +486,20 @@ public final class DrawManager {
 		backBufferGraphics.drawRect(positionX, positionY, width, height);
 	}
 
+	/**
+	 * Draws the freeze item's shockwave over the field, below the HUD.
+	 *
+	 * @param screen Screen to draw on.
+	 * @param wave   Freeze wave, may be null.
+	 * @param top    Top of the field.
+	 */
+	public void drawFreezeWave(final Screen screen, final FreezeWave wave,
+			final int top) {
+		if (wave != null)
+			wave.draw(backBufferGraphics, top, screen.getWidth(),
+					screen.getHeight(), System.currentTimeMillis());
+	}
+
 	/** Draws the bonus meteor. AUTHORED BY: VFX TEAM (Effection) */
 	public void drawMeteor(final Meteor meteor) {
 		MeteorManager.drawMeteor(backBufferGraphics, meteor);
