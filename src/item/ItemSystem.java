@@ -575,10 +575,10 @@ public final class ItemSystem {
     public static Color colorOf(EffectKind kind) {
         switch (kind) {
             case LIFE: return Color.RED;
-            case SHIELD: return Color.CYAN;
+            case SHIELD: return new Color(150, 150, 255);
             case SPREAD: return new Color(0, 160, 255);
             case BULLET_POWER: return new Color(255, 155, 75);
-            case FREEZE: return new Color(150, 150, 255);
+            case FREEZE: return Color.CYAN;
             case BOOST: return new Color(100, 255, 100);
             case SCORE_BOOST: return new Color(255, 100, 200);
             default: return Color.WHITE;
