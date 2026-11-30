@@ -80,7 +80,7 @@ public final class BossBalance {
 		d.put("raider.charge.bulletSpeed", 3.0);
 		d.put("raider.drones.time", 3.0);
 		d.put("raider.drones.spawnGap", 0.35);
-		d.put("raider.drones.speed", 2.6);
+		d.put("raider.drones.speed", 2.0);
 		d.put("raider.drones.turnDegrees", 4.0);
 		d.put("raider.drones.chaseTime", 2.5);
 		d.put("raider.drones.health", 1.0);
