@@ -28,6 +28,8 @@ public class Enemy extends Entity {
 	private static final int EXPLOSION_COLUMNS = 13;
 	/** Explosion sprite height in sprite pixels. */
 	private static final int EXPLOSION_ROWS = 7;
+	/** Hit flash colour for enemies that are white already. */
+	private static final Color HIT_FLASH_ON_WHITE = Color.BLACK;
 	/** Frames the enemy flashes white after a hit it survives. */
 	private static final int HIT_FLASH_FRAMES = 6;
 	/** Frames before the same enemy can ram the player again. */
@@ -233,9 +235,21 @@ public class Enemy extends Entity {
 		return this.destroyed;
 	}
 
-	/** @return Colour to draw with this frame: white while flashing. */
+	/**
+	 * @return Colour to draw with this frame: white while flashing, or black
+	 *         for an enemy that is already white so the hit still shows.
+	 */
 	public final Color getDrawColor() {
-		return this.hitFlashFrames > 0 ? Color.WHITE : getColor();
+		Color color = getColor();
+		if (this.hitFlashFrames <= 0)
+			return color;
+		return isNearWhite(color) ? HIT_FLASH_ON_WHITE : Color.WHITE;
+	}
+
+	/** @return True when a white flash would not stand out on this colour. */
+	private static boolean isNearWhite(final Color color) {
+		return Math.min(color.getRed(), Math.min(color.getGreen(),
+				color.getBlue())) >= 200;
 	}
 
 	/** @return Left edge to draw the current sprite at. */
