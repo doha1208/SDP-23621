@@ -7,6 +7,7 @@ import java.util.List;
 import java.util.Random;
 
 import engine.DrawManager;
+import entity.Damage;
 import entity.Entity;
 
 /**
@@ -80,7 +81,8 @@ public final class FortressBoss extends AbstractBoss {
 		final double height;
 		final boolean side;
 		final int maxHealth;
-		int health;
+		/** Health left; fractional because of bullet power damage. */
+		double health;
 		int flash;
 
 		Core(final double centerX, final double y, final double width,
@@ -390,7 +392,7 @@ public final class FortressBoss extends AbstractBoss {
 			if (!core.alive() || !BossHazard.overlaps(coreLeft(core), core.y,
 					core.width, core.height, bullet))
 				continue;
-			core.health--;
+			core.health = Damage.apply(core.health, Damage.of(bullet));
 			core.flash = FLASH_FRAMES;
 			if (core.alive())
 				return BossHit.damage(bulletX, coreBottom(core));
@@ -737,7 +739,7 @@ public final class FortressBoss extends AbstractBoss {
 		if (stunned && (this.frame / 3) % 2 == 0)
 			drawSparks(drawManager, x, y, w, h);
 		// Health tick under the core.
-		int barWidth = w * core.health / core.maxHealth;
+		int barWidth = (int) (w * core.health / core.maxHealth);
 		drawManager.fillBox(x, y + h + 5, barWidth, 2, new Color(255, 80, 80));
 	}
 
@@ -775,7 +777,8 @@ public final class FortressBoss extends AbstractBoss {
 
 	@Override
 	public int getHealth() {
-		return this.left.health + this.center.health + this.right.health;
+		return Damage.whole(this.left.health) + Damage.whole(this.center.health)
+				+ Damage.whole(this.right.health);
 	}
 
 	@Override
@@ -790,7 +793,8 @@ public final class FortressBoss extends AbstractBoss {
 
 	/** @return Health of the left, center and right core. */
 	public int[] getCoreHealth() {
-		return new int[] {this.left.health, this.center.health, this.right.health};
+		return new int[] {Damage.whole(this.left.health),
+				Damage.whole(this.center.health), Damage.whole(this.right.health)};
 	}
 
 	/**

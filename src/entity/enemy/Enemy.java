@@ -6,6 +6,7 @@ import java.util.List;
 import engine.DrawManager.SpriteType;
 import engine.soundEngine.Sound;
 import engine.soundEngine.SoundManager;
+import entity.Damage;
 import entity.Entity;
 
 /**
@@ -61,7 +62,7 @@ public class Enemy extends Entity {
 	/** Direction of travel, unit vector y. */
 	private double headingY = 1;
 	/** Hits left. */
-	private int health;
+	private double health;
 	/** True once destroyed (exploding or gone). */
 	private boolean destroyed;
 	/** Frames since destruction. */
@@ -168,13 +169,13 @@ public class Enemy extends Entity {
 	 * Applies damage. The caller handles rewards and calls {@link #destroy()}
 	 * on a lethal hit.
 	 *
-	 * @param damage Hits to take.
+	 * @param damage Hits to take; may be fractional (bullet power).
 	 * @return True if this hit was lethal.
 	 */
-	public final boolean takeDamage(final int damage) {
+	public final boolean takeDamage(final double damage) {
 		if (damage <= 0 || this.destroyed || this.health == 0)
 			return false;
-		this.health = Math.max(0, this.health - damage);
+		this.health = Damage.apply(this.health, damage);
 		if (this.health > 0)
 			this.hitFlashFrames = HIT_FLASH_FRAMES;
 		return this.health == 0;
@@ -288,9 +289,9 @@ public class Enemy extends Entity {
 		return this.stats.points;
 	}
 
-	/** @return Hits left. */
+	/** @return Hits left, rounded up to whole hits. */
 	public final int getHealth() {
-		return this.health;
+		return Damage.whole(this.health);
 	}
 
 	/** @return Size of one sprite pixel on screen. */

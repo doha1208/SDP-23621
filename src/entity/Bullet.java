@@ -28,6 +28,8 @@ public class Bullet extends Entity {
 	private int speedX;
 	/** Extra enemies this bullet may pass through (pierce item, Team CS). */
 	private int pierce;
+	/** Damage per hit; 1 plus the bullet power bonus (Team Entities). */
+	private double damage = 1;
 	/**
 	 * Whether the bullet goes on through every enemy it overlaps, like the
 	 * big-bullet ship's shots (Team CS). Set per ship, not by bullet size.
@@ -166,6 +168,21 @@ public class Bullet extends Entity {
 	}
 
 	/**
+	 * Sets the damage each hit deals (Team Entities - bullet power).
+	 *
+	 * @param damage
+	 *            Damage per hit; values below 1 count as 1.
+	 */
+	public final void setDamage(final double damage) {
+		this.damage = Math.max(1, damage);
+	}
+
+	/** @return Damage each hit deals, 1 or more. */
+	public final double getDamage() {
+		return this.damage;
+	}
+
+	/**
 	 * Records a hit on an enemy (Team CS - pierce item). A piercing bullet
 	 * keeps overlapping the enemy it went through for a few frames, so the
 	 * same enemy is never hit twice.
@@ -199,6 +216,7 @@ public class Bullet extends Entity {
 	/** Forgets pierce state, for a bullet reused from the pool. */
 	final void resetHits() {
 		this.pierce = 0;
+		this.damage = 1;
 		this.piercing = false;
 		this.hitTargets.clear();
 		this.hitThisFrame = false;

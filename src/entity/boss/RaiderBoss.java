@@ -7,6 +7,7 @@ import java.util.List;
 import java.util.Random;
 
 import engine.DrawManager;
+import entity.Damage;
 import entity.Entity;
 import entity.enemy.EnemyType;
 import entity.enemy.SpawnRequest;
@@ -67,7 +68,8 @@ public final class RaiderBoss extends AbstractBoss {
 	private static final Color SHINE = new Color(235, 255, 240);
 
 	private final int maxHealth;
-	private int health;
+	/** Health left; fractional because of bullet power damage. */
+	private double health;
 	private int flash;
 	private double x;
 	private double y;
@@ -263,7 +265,7 @@ public final class RaiderBoss extends AbstractBoss {
 		for (HomingDrone drone : this.drones) {
 			if (!drone.touches(bullet))
 				continue;
-			if (!drone.takeHit())
+			if (!drone.takeHit(Damage.of(bullet)))
 				return BossHit.damage(drone.getX(), drone.getY());
 			return new BossHit((int) Math.round(this.balance.get(
 					"raider.drones.points")), drone.getX(), drone.getY(),
@@ -272,7 +274,7 @@ public final class RaiderBoss extends AbstractBoss {
 		if (!bodyOnScreen() || !BossHazard.overlaps(this.x, this.y, WIDTH,
 				HEIGHT, bullet))
 			return null;
-		this.health--;
+		this.health = Damage.apply(this.health, Damage.of(bullet));
 		this.flash = FLASH_FRAMES;
 		double hitX = bullet.getPositionX() + bullet.getWidth() / 2.0;
 		if (this.health > 0)
@@ -483,7 +485,7 @@ public final class RaiderBoss extends AbstractBoss {
 
 	@Override
 	public int getHealth() {
-		return this.health;
+		return Damage.whole(this.health);
 	}
 
 	@Override

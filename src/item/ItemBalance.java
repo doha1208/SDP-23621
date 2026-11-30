@@ -29,6 +29,8 @@ final class ItemBalance {
     final double spreadDropDecay;
     /** Bullet power (Team Entities): extra share of the base fire rate (log2 curve) plus one pierce every pierceEvery stacks. */
     final double bulletPowerFireBonus, bulletPowerDropDecay;
+    /** Bullet power (Team Entities): extra damage per hit for each stack, on top of 1. */
+    final double bulletPowerDamagePerStack;
     final int bulletPowerMaxStacks, bulletPowerPierceEvery;
     /** Spread shot geometry (Team Entities): front gap px, diagonal and wide diagonal sideways px per frame. */
     final int spreadFrontGap, spreadDiagonal, spreadWideDiagonal;
@@ -121,6 +123,9 @@ final class ItemBalance {
         spreadDiagonal = positiveInt(settings, "spread.diagonalSpeedX", 3);
         spreadWideDiagonal = positiveInt(settings, "spread.wideDiagonalSpeedX", 6);
         bulletPowerFireBonus = positiveDouble(settings, "bulletPower.fireBonus", 0.35);
+        bulletPowerDamagePerStack = number(settings, "bulletPower.damagePerStack", 0);
+        if (bulletPowerDamagePerStack < 0)
+            throw invalid("bulletPower.damagePerStack", bulletPowerDamagePerStack, ">= 0");
         bulletPowerMaxStacks = positiveInt(settings, "bulletPower.maxStacks", 6);
         bulletPowerPierceEvery = positiveInt(settings, "bulletPower.pierceEvery", 2);
         bulletPowerDropDecay = probability(settings, "bulletPower.dropDecay", 0.7);

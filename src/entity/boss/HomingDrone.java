@@ -23,7 +23,7 @@ final class HomingDrone {
 	private final double speed;
 	private final double turnRate;
 	private int chaseFrames;
-	private int health;
+	private double health;
 	private int flash;
 	private boolean dead;
 	/** Frames alive, for the spin and the trail. */
@@ -105,9 +105,12 @@ final class HomingDrone {
 				this.y - SIZE / 2.0, SIZE, SIZE, entity);
 	}
 
-	/** @return True if this hit destroyed it. */
-	boolean takeHit() {
-		this.health--;
+	/**
+	 * @param damage Damage taken; may be fractional (bullet power).
+	 * @return True if this hit destroyed it.
+	 */
+	boolean takeHit(final double damage) {
+		this.health = entity.Damage.apply(this.health, damage);
 		this.flash = FLASH_FRAMES;
 		if (this.health <= 0)
 			this.dead = true;

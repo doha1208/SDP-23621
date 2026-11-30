@@ -287,7 +287,10 @@ public final class ItemSystem {
 
     private void update(Entity ship, boolean shipAvailable, boolean gather) {
         // Spread/pierce reach the ship here, so the shared GameScreen needs no extra call.
-        if (ship instanceof Ship) ((Ship) ship).setWeaponMods(spreadCount(), pierceCount());
+        if (ship instanceof Ship) {
+            ((Ship) ship).setWeaponMods(spreadCount(), pierceCount());
+            ((Ship) ship).setBulletDamage(bulletDamage());
+        }
         if (!isLevelActive()) return;
         long now = System.nanoTime(), delta = 0;
         if (lastUpdateNanos < 0) lastUpdateNanos = now;
@@ -370,6 +373,15 @@ public final class ItemSystem {
 
     /** Item bullet speed bonus: extra pixels per frame, added on top of the base bullet speed. */
     public double bulletSpeedBonus() { return api.getModifiers().bulletSpeedBonus; }
+
+    /** Damage of one player bullet hit: 1 plus bulletPower.damagePerStack for each bullet power stack. */
+    public double bulletDamage() {
+        if (!isLevelActive()) return 1;
+        for (EffectView effect : api.getView().effects)
+            if (effect.item.effectKind == EffectKind.BULLET_POWER && effect.stacks != null)
+                return 1 + balance.bulletPowerDamagePerStack * effect.stacks;
+        return 1;
+    }
 
     /** Extra bullet lanes per shot from spread stacks. */
     public int spreadCount() { return api.getModifiers().spreadCount; }

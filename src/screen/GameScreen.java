@@ -37,6 +37,7 @@ import engine.ScreenShake;
 import engine.PlayerSounds;
 import engine.soundEngine.ItemSounds;
 import entity.Bullet;
+import entity.Damage;
 import entity.BulletPool;
 import entity.Entity;
 import entity.boss.BossFight;
@@ -1193,7 +1194,7 @@ public class GameScreen extends Screen {
 								&& bullet.registerHit(enemy)) { // Pierce item (Team CS)
 							recyclable.add(bullet);
 							// Surviving hits consume the bullet without awarding kill rewards.
-							if (!enemy.takeDamage(1)) {
+							if (!enemy.takeDamage(Damage.of(bullet))) {
 								SoundManager.getInstance().playSfx(Sound.ENEMY_HIT);
 								if (piercing)
 									continue;
