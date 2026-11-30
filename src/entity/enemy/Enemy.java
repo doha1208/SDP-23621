@@ -2,6 +2,7 @@ package entity.enemy;
 
 import java.awt.Color;
 import java.util.List;
+import java.util.concurrent.ThreadLocalRandom;
 
 import engine.DrawManager.SpriteType;
 import engine.soundEngine.Sound;
@@ -150,9 +151,21 @@ public class Enemy extends Entity {
 			this.fireTimer = VOLLEY_GAP_FRAMES;
 		} else {
 			this.volleyShots = 0;
-			this.fireTimer = this.stats.fireInterval;
+			this.fireTimer = nextFireWait();
 		}
 		return true;
+	}
+
+	/**
+	 * @return Frames until the next shot: fireInterval, spread randomly by
+	 *         fireJitter so irregular shooters cannot be timed.
+	 */
+	private int nextFireWait() {
+		double jitter = this.stats.fireJitter;
+		if (jitter <= 0)
+			return this.stats.fireInterval;
+		double factor = 1 + jitter * (ThreadLocalRandom.current().nextDouble() * 2 - 1);
+		return Math.max(1, (int) Math.round(this.stats.fireInterval * factor));
 	}
 
 	/** Advances flash, ram and explosion timers; runs every frame. */

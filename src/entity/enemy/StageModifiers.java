@@ -57,7 +57,9 @@ public final class StageModifiers {
 				stats.bulletSpeed * this.bulletSpeed,
 				stats.pixelSize,
 				stats.spreadDegrees,
-				stats.threat);
+				stats.threat,
+				stats.fireJitter,
+				stats.fixedHealth);
 	}
 
 	/** @return Movement speed multiplier. */

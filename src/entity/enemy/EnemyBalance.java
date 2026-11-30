@@ -218,7 +218,11 @@ public final class EnemyBalance {
 				positiveDouble(settings, prefix + ".bulletSpeed", fallback.bulletSpeed),
 				positiveInt(settings, prefix + ".pixelSize", fallback.pixelSize),
 				nonNegativeDouble(settings, prefix + ".spreadDegrees", fallback.spreadDegrees),
-				positiveDouble(settings, prefix + ".threat", fallback.threat));
+				positiveDouble(settings, prefix + ".threat", fallback.threat),
+				Math.min(1, nonNegativeDouble(settings, prefix + ".fireJitter",
+						fallback.fireJitter)),
+				Boolean.parseBoolean(settings.getProperty(prefix + ".fixedHealth",
+						Boolean.toString(fallback.fixedHealth)).trim()));
 	}
 
 	private static String raw(final Properties settings, final String key) {
