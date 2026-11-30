@@ -362,6 +362,9 @@ public final class ItemSystem {
     /** Extra whole points to add to an earned score. */
     public int scoreBonus(int basePoints) { return api.getModifiers().scoreBonus(basePoints); }
 
+    /** Base points for catching an item (pickup.score), before the score boost. */
+    public int pickupScore() { return balance.pickupScore; }
+
     /** Earned base points with the active score boost applied once. */
     public int scoreFor(int basePoints) { return basePoints + scoreBonus(basePoints); }
 

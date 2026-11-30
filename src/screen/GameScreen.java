@@ -1519,6 +1519,12 @@ public class GameScreen extends Screen {
 	 */
 	private void handleItemEvents() {
 		for (ItemEvent event : this.items.drainEvents()) {
+			if (event.type == EventType.ITEM_COLLECTED) {
+				// Catching an item is worth points too (pickup.score).
+				int points = this.items.scoreFor(this.items.pickupScore());
+				this.score += points;
+				this.scoreGain.add(points);
+			}
 			if (event.type == EventType.ITEM_COLLECTED
 					|| event.type == EventType.ITEM_USED) {
 				ItemSounds.play(event.itemId);

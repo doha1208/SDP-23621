@@ -55,6 +55,8 @@ final class ItemBalance {
     final int shopBoostPriceCoins, shopScoreBoostPriceCoins;
 
     final int maxLives, lifeCapBonusScore;
+    /** Points for catching an item (Team Entities). */
+    final int pickupScore;
 
     final double regularDropProbability, specialDropProbability;
     /** itemId → weight. Keeps registration order. */
@@ -132,6 +134,7 @@ final class ItemBalance {
 
         maxLives = positiveInt(settings, "life.maxLives", 3);
         lifeCapBonusScore = nonNegativeInt(settings, "life.capBonusScore", 200);
+        pickupScore = nonNegativeInt(settings, "pickup.score", 0);
 
         regularDropProbability = probability(settings, "drop.regular.probability", 0.15);
         sharedUpgradeDecay = flag(settings, "drop.upgradeDecay.shared", false);
