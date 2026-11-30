@@ -289,8 +289,9 @@ public final class ItemSystem {
         // Spread/pierce reach the ship here, so the shared GameScreen needs no extra call.
         if (ship instanceof Ship) {
             ((Ship) ship).setWeaponMods(spreadCount(), pierceCount());
-            ((Ship) ship).setBulletDamage(bulletDamage());
-            ((Ship) ship).setBulletPower(bulletPowerShare());
+            EffectView power = running(EffectKind.BULLET_POWER);
+            ((Ship) ship).setBulletDamage(bulletDamage(power));
+            ((Ship) ship).setBulletPower(bulletPowerShare(power));
         }
         if (!isLevelActive()) return;
         long now = System.nanoTime(), delta = 0;
@@ -376,22 +377,28 @@ public final class ItemSystem {
     public double bulletSpeedBonus() { return api.getModifiers().bulletSpeedBonus; }
 
     /** Damage of one player bullet hit: 1 plus bulletPower.damagePerStack for each bullet power stack. */
-    public double bulletDamage() {
-        if (!isLevelActive()) return 1;
-        for (EffectView effect : api.getView().effects)
-            if (effect.item.effectKind == EffectKind.BULLET_POWER && effect.stacks != null)
-                return 1 + balance.bulletPowerDamagePerStack * effect.stacks;
-        return 1;
+    public double bulletDamage() { return bulletDamage(running(EffectKind.BULLET_POWER)); }
+
+    private double bulletDamage(EffectView power) {
+        return power == null || power.stacks == null ? 1
+            : 1 + balance.bulletPowerDamagePerStack * power.stacks;
     }
 
     /** Bullet power stacks as a share of its max stacks, 0 to 1; the bullets turn bluer with it. */
-    public double bulletPowerShare() {
-        if (!isLevelActive()) return 0;
+    public double bulletPowerShare() { return bulletPowerShare(running(EffectKind.BULLET_POWER)); }
+
+    private static double bulletPowerShare(EffectView power) {
+        if (power == null || power.stacks == null || power.item.maxStacks == null
+                || power.item.maxStacks <= 0) return 0;
+        return Math.min(1, (double) power.stacks / power.item.maxStacks);
+    }
+
+    /** The running effect of a kind, or null when none runs or no level is active. */
+    private EffectView running(EffectKind kind) {
+        if (!isLevelActive()) return null;
         for (EffectView effect : api.getView().effects)
-            if (effect.item.effectKind == EffectKind.BULLET_POWER && effect.stacks != null
-                    && effect.item.maxStacks != null && effect.item.maxStacks > 0)
-                return Math.min(1, (double) effect.stacks / effect.item.maxStacks);
-        return 0;
+            if (effect.item.effectKind == kind) return effect;
+        return null;
     }
 
     /** Extra bullet lanes per shot from spread stacks. */
@@ -408,23 +415,13 @@ public final class ItemSystem {
     }
 
     /** True while the score boost item is running. */
-    public boolean scoreBoostActive() {
-        if (!isLevelActive()) return false;
-        for (EffectView effect : api.getView().effects)
-            if (effect.item.effectKind == EffectKind.SCORE_BOOST) return true;
-        return false;
-    }
+    public boolean scoreBoostActive() { return running(EffectKind.SCORE_BOOST) != null; }
 
     /** true means enemies must not move (freeze). */
     public boolean enemiesFrozen() { return api.getModifiers().enemyMovementBlocked; }
 
     /** The running shield effect, or null when the ship has no shield. */
-    public EffectView shield() {
-        if (!isLevelActive()) return null;
-        for (EffectView effect : api.getView().effects)
-            if (effect.item.effectKind == EffectKind.SHIELD) return effect;
-        return null;
-    }
+    public EffectView shield() { return running(EffectKind.SHIELD); }
 
     /** Pixel icons use the same visual language as the inventory and active effects. */
     public void drawDrops(Graphics graphics) {
