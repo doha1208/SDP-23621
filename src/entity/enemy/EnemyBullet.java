@@ -81,7 +81,7 @@ public final class EnemyBullet extends Entity {
 
 	/**
 	 * Draws the bullet pointing where it flies: a rounded pellet with an
-	 * electric blue rim, a darker tail and a pale core that leans to the
+	 * hot red rim, a darker tail and a pale core that leans to the
 	 * front, so it reads as an enemy shot and shows its direction.
 	 *
 	 * The pixels are worked out once for the bullet's direction and moved
@@ -97,9 +97,9 @@ public final class EnemyBullet extends Entity {
 					COLORS[run[3]]);
 	}
 
-	/** Pellet colors: bright alien blue rim, darker tail, pale core. */
-	private static final Color[] COLORS = { new Color(70, 175, 255),
-			new Color(30, 85, 210), new Color(215, 250, 255) };
+	/** Pellet colors: hot red rim, dark red tail, pale pink core. */
+	private static final Color[] COLORS = { new Color(255, 60, 80),
+			new Color(165, 20, 45), new Color(255, 220, 225) };
 	/** Index in {@link #COLORS}. */
 	private static final int RIM = 0;
 	private static final int TAIL = 1;
