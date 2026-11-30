@@ -398,7 +398,10 @@ public final class DrawManager {
 				double scaleX = (double) entity.getWidth() / image.length;
 				double scaleY = (double) entity.getHeight() / image[0].length;
 
-				backBufferGraphics.setColor(entity.getColor());
+				// Bullet power turns the bullet bluer stack by stack.
+				backBufferGraphics.setColor(BulletTrail.mix(entity.getColor(),
+						BulletTrail.POWER_BLUE,
+						(float) ((entity.Bullet) entity).getPower()));
 				for (int i = 0; i < image.length; i++) {
 					for (int j = 0; j < image[i].length; j++) {
 						if (image[i][j]) {
@@ -1925,7 +1928,8 @@ public final class DrawManager {
 				bullet.getPositionX() + bullet.getWidth() / 2.0,
 				bullet.getPositionY() + bullet.getHeight() / 2.0);
 		BulletTrail.draw(backBufferGraphics, bullet.getPositionX(),
-				bullet.getPositionY(), bullet.getWidth(), bullet.getHeight());
+				bullet.getPositionY(), bullet.getWidth(), bullet.getHeight(),
+				false, ((entity.Bullet) bullet).getPower());
 		g2d.setTransform(upright);
 	}
 

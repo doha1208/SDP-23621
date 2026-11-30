@@ -290,6 +290,7 @@ public final class ItemSystem {
         if (ship instanceof Ship) {
             ((Ship) ship).setWeaponMods(spreadCount(), pierceCount());
             ((Ship) ship).setBulletDamage(bulletDamage());
+            ((Ship) ship).setBulletPower(bulletPowerShare());
         }
         if (!isLevelActive()) return;
         long now = System.nanoTime(), delta = 0;
@@ -381,6 +382,16 @@ public final class ItemSystem {
             if (effect.item.effectKind == EffectKind.BULLET_POWER && effect.stacks != null)
                 return 1 + balance.bulletPowerDamagePerStack * effect.stacks;
         return 1;
+    }
+
+    /** Bullet power stacks as a share of its max stacks, 0 to 1; the bullets turn bluer with it. */
+    public double bulletPowerShare() {
+        if (!isLevelActive()) return 0;
+        for (EffectView effect : api.getView().effects)
+            if (effect.item.effectKind == EffectKind.BULLET_POWER && effect.stacks != null
+                    && effect.item.maxStacks != null && effect.item.maxStacks > 0)
+                return Math.min(1, (double) effect.stacks / effect.item.maxStacks);
+        return 0;
     }
 
     /** Extra bullet lanes per shot from spread stacks. */
