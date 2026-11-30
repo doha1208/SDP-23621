@@ -1528,15 +1528,16 @@ public class GameScreen extends Screen {
 				this.scoreGain.add(points);
 			}
 			if (event.type == EventType.ITEM_COLLECTED
-					|| event.type == EventType.ITEM_USED) {
+					|| event.type == EventType.ITEM_USED)
 				ItemSounds.play(event.itemId);
-				// Freeze sends a shockwave from the ship over the field and
-				// holds every enemy there, also when it restarts a running one.
-				if ("freeze".equals(event.itemId)) {
-					this.freezeWave.trigger((int) playerCenterX(),
-							(int) playerCenterY());
-					this.enemyManager.holdAllForFreeze();
-				}
+			// A freeze that starts, or restarts a running one, sends a
+			// shockwave from the ship and holds every enemy on the field.
+			// A freeze only put away in a slot does neither.
+			if (event.type == EventType.EFFECT_STARTED
+					&& "freeze".equals(event.itemId)) {
+				this.freezeWave.trigger((int) playerCenterX(),
+						(int) playerCenterY());
+				this.enemyManager.holdAllForFreeze();
 			}
 		}
 	}
