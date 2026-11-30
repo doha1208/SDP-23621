@@ -20,6 +20,7 @@ import engine.ControlKeys;
 import engine.Cooldown;
 import engine.Core;
 import engine.DrawManager;
+import engine.HudGainEffect;
 import engine.ShipConfig;
 import engine.CurrencyManager;
 import engine.GameSettings;
@@ -37,8 +38,6 @@ import engine.PlayerSounds;
 import engine.soundEngine.ItemSounds;
 import entity.Bullet;
 import entity.BulletPool;
-import entity.Coin;
-import entity.CoinPool;
 import entity.Entity;
 import entity.boss.BossFight;
 import entity.boss.BossHit;
@@ -220,8 +219,8 @@ public class GameScreen extends Screen {
 	private long achievementPopupStartedAt;
 	/** Set of all bullets fired by on screen ships. */
 	private Set<Bullet> bullets;
-	/** Set of coins currently dropped and falling on screen. */
-	private Set<Coin> coins;
+	/** "+N" beside the gold counter when gold comes in. */
+	private final HudGainEffect goldGain = new HudGainEffect(Color.YELLOW);
 	/** Coins picked up since this level (or its last restart) began. They
 	 * are already banked in CurrencyManager, so a restart has to take them
 	 * back, or restarting would be a free coin farm. */
@@ -471,7 +470,6 @@ public class GameScreen extends Screen {
 		}
 		if (PurchaseManager.getInstance().isEffectOn("ghost_trail"))		// Ghost Trail, on unless switched off in Customize. AUTHORED BY: VFX TEAM (Effection)
 			this.ghostTrail = new engine.GhostTrail();
-		this.coins = new HashSet<Coin>();
 		this.coinsCollectedThisLevel = 0;
 		this.achievementPopupQueue = new LinkedList<Achievement>();
 		this.coinDropManager = new CoinDropManager();
@@ -645,7 +643,6 @@ public class GameScreen extends Screen {
 		this.enemyManager.updateEffects();
 		updateParticles(); // AUTHORED BY: VFX TEAM (Effection)
 		this.lightningChain.update();
-		updateCoins();
 		this.pendingDiamonds += this.meteors.update(this.ship,
 				!this.levelFinished && this.lives > 0 && this.inputDelay.checkFinished());
 		handleItemEvents();
@@ -677,14 +674,12 @@ public class GameScreen extends Screen {
 				this.boss.stop();
 
 			// Level cleared alive: level N is worth N diamonds, kept pending
-			// until cashed out (see engine.DiamondManager), and coins still
-			// falling are collected so the last kills' drops aren't lost.
+			// until cashed out (see engine.DiamondManager).
 			if (isCleared && this.lives > 0) {
 				this.levelsCompletedRun++; // Sharpshooter tiers (Mantis)
 				SoundManager.getInstance().stopBgm();
 				SoundManager.getInstance().playSfx(Sound.VICTORY);
 				this.pendingDiamonds += this.level;
-				collectRemainingCoins();
 				this.pendingDiamonds += this.meteors.collectRemaining(); // VFX TEAM (Effection): collects remaining diamonds from the meteor and adds them to pending
 				// A timed clear counts as a campaign win for the existing achievements.
 				int achievementLevel = this.timedRunMode ? Core.getNumLevels() : this.level;
@@ -1000,7 +995,7 @@ public class GameScreen extends Screen {
 			drawManager.setWorldOffset(this.screenShake.getOffsetX(),
 					this.screenShake.getOffsetY());
 
-			// Ship, enemies, bullets and falling coins are hidden while
+			// Ship, enemies and bullets are hidden while
 			// paused, so the pause menu isn't cluttered by the frozen
 			// battlefield behind it - only the top HUD stays visible.
 			// Warp In draws the ship itself while it beams in. AUTHORED BY: VFX TEAM (Effection)
@@ -1052,12 +1047,9 @@ public class GameScreen extends Screen {
 			// Damage dim (under HUD, so score/lives stay bright). AUTHORED BY: VFX TEAM (Effection)
 			drawManager.drawDamageDim(this, this.damageDim);
 
-			// Coins are part of the game world, so they shake too.
+			// The meteor is part of the game world, so it shakes too.
 			drawManager.setWorldOffset(this.screenShake.getOffsetX(),
 					this.screenShake.getOffsetY());
-			for (Coin coin : this.coins)
-				drawManager.drawCoin(coin, coin.getPositionX(),
-						coin.getPositionY());
 			this.meteors.draw(drawManager); // VFX TEAM (Effection): draws the meteor and its diamonds
 			// HUD must stay still: remove shake offset.
 			drawManager.setWorldOffset(0, 0);
@@ -1081,7 +1073,7 @@ public class GameScreen extends Screen {
 		// y=25 it climbs into the level text above it. Dropping it to its
 		// own row below clears both.
 		drawManager.drawCoinBalance(this, CurrencyManager.getInstance()
-				.getCoins(), 36);
+				.getCoins(), 36, this.goldGain);
 		drawManager.drawDiamonds(this, engine.DiamondManager.getInstance()
 				.getDiamonds());
 		drawManager.drawHorizontalLine(this, SEPARATION_LINE_HEIGHT - 1);
@@ -1229,7 +1221,7 @@ public class GameScreen extends Screen {
 									enemy.getPositionY() + enemy.getHeight() / 2,
 									enemy.getPointValue());
 							queueScoreBoostPopup(enemy, enemy.getPointValue(), false); // Item System (Team CS)
-							maybeDropCoin(enemy);
+							maybeGainCoins(enemy);
 							this.items.onEnemyDefeated(enemy, false);
 							showUnlockedAchievement(Core.getAchievementManager()
 									.recordEnemyDefeated());
@@ -1392,62 +1384,37 @@ public class GameScreen extends Screen {
 	}
 
 	/**
-	 * Rolls the coin-drop chance for a just-destroyed regular enemy and, if
-	 * it succeeds, drops a coin at its position. A coin does not drop on
-	 * every kill on purpose: see {@link CoinDropManager} for why.
+	 * Rolls the gold chance for a just-destroyed regular enemy and, if it
+	 * succeeds, adds the gold straight to the balance; nothing drops to be
+	 * picked up. Gold does not come on every kill on purpose: see
+	 * {@link CoinDropManager} for why.
 	 *
 	 * @param destroyedEnemy
 	 *            Enemy ship that was just destroyed.
 	 */
-	private void maybeDropCoin(final Entity destroyedEnemy) {
+	private void maybeGainCoins(final Entity destroyedEnemy) {
 		if (this.coinDropManager.rollForDrop())
-			dropCoin(destroyedEnemy, COIN_VALUE);
+			gainCoins(COIN_VALUE);
 	}
 
 	/**
-	 * Drops a coin worth the given value from the center of a destroyed
-	 * enemy. Used directly for the special ship, which always pays out.
+	 * Banks gold at once and shows "+N" beside the gold counter.
 	 *
-	 * @param destroyedEnemy
-	 *            Enemy ship that was just destroyed.
 	 * @param value
-	 *            Coins awarded when the coin is collected.
+	 *            Gold earned.
 	 */
-	private void dropCoin(final Entity destroyedEnemy, final int value) {
-		this.coins.add(CoinPool.getCoin(
-				destroyedEnemy.getPositionX() + destroyedEnemy.getWidth() / 2,
-				destroyedEnemy.getPositionY() + destroyedEnemy.getHeight() / 2,
-				value));
-	}
-
-	/**
-	 * Moves falling coins, hands coins touched by the ship to the
-	 * CurrencyManager, updates coins collected in the current run, and recycles coins that leave the screen.
-	 */
-	private void updateCoins() {
-		Set<Coin> recyclable = new HashSet<Coin>();
-		for (Coin coin : this.coins) {
-			coin.update();
-			if (this.lives > 0 && !this.ship.isDestroyed()
-					&& checkCollision(coin, this.ship)) {
-				CurrencyManager.getInstance().addCoins(coin.getValue());
-				this.coinsCollectedThisLevel += coin.getValue();
-				this.coinsCollected += coin.getValue();
-				recyclable.add(coin);
-				this.logger.info("Coin collected, balance: "
-						+ CurrencyManager.getInstance().getCoins());
-			} else if (coin.getPositionY() > this.height) {
-				recyclable.add(coin);
-			}
-		}
-		this.coins.removeAll(recyclable);
-		CoinPool.recycle(recyclable);
+	private void gainCoins(final int value) {
+		CurrencyManager.getInstance().addCoins(value);
+		this.coinsCollectedThisLevel += value;
+		this.coinsCollected += value;
+		this.goldGain.add(value);
+		this.logger.info("Gold +" + value + ", balance: "
+				+ CurrencyManager.getInstance().getCoins());
 	}
 
 	/**
 	 * Undoes this attempt's coin income when the level is restarted, the
-	 * same way score and pending diamonds go back to their starting values,
-	 * and returns coins still falling to the pool instead of dropping them.
+	 * same way score and pending diamonds go back to their starting values.
 	 * Never takes more than the current balance, so it can't go negative.
 	 */
 	private void refundCoinsCollectedThisLevel() {
@@ -1462,28 +1429,7 @@ public class GameScreen extends Screen {
 		this.coinsCollected = Math.max(0,
 				this.coinsCollected - this.coinsCollectedThisLevel);
 		this.coinsCollectedThisLevel = 0;
-		CoinPool.recycle(this.coins);
-		this.coins.clear();
-	}
-
-	/**
-	 * Collects every coin still on screen at once, used when the level is
-	 * cleared so drops from the last enemies aren't lost.
-	 */
-	private void collectRemainingCoins() {
-		if (this.coins.isEmpty())
-			return;
-		int total = 0;
-		for (Coin coin : this.coins)
-			total += coin.getValue();
-		CurrencyManager.getInstance().addCoins(total);
-		this.coinsCollectedThisLevel += total;
-		this.coinsCollected += total;
-		this.logger.info("Level cleared, collected " + total
-				+ " remaining coins, balance: "
-				+ CurrencyManager.getInstance().getCoins());
-		CoinPool.recycle(this.coins);
-		this.coins.clear();
+		this.goldGain.clear();
 	}
 
 	/**

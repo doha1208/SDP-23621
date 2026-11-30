@@ -21,7 +21,6 @@ import screen.MenuItem;
 import screen.Screen;
 import screen.Starfield;
 import entity.Boss;
-import entity.Coin;
 import entity.DiamondDrop;
 import entity.Entity;
 import entity.Meteor;
@@ -487,25 +486,6 @@ public final class DrawManager {
 		backBufferGraphics.drawRect(positionX, positionY, width, height);
 	}
 
-	/**
-	 * Draws a dropped coin as a filled circle (GoG - Currency System).
-	 * Coins have no entry in the shared sprite file, so they are drawn
-	 * here instead of through drawEntity().
-	 *
-	 * @param coin
-	 *            Coin to be drawn.
-	 * @param positionX
-	 *            Coordinates for the left side of the coin.
-	 * @param positionY
-	 *            Coordinates for the upper side of the coin.
-	 */
-	public void drawCoin(final Coin coin, final int positionX,
-						 final int positionY) {
-		backBufferGraphics.setColor(coin.getColor());
-		backBufferGraphics.fillOval(positionX, positionY, coin.getWidth(),
-				coin.getHeight());
-	}
-
 	/** Draws the bonus meteor. AUTHORED BY: VFX TEAM (Effection) */
 	public void drawMeteor(final Meteor meteor) {
 		MeteorManager.drawMeteor(backBufferGraphics, meteor);
@@ -655,8 +635,29 @@ public final class DrawManager {
 	 */
 	public void drawCoinBalance(final Screen screen, final int coins,
 								final int positionY) {
+		drawCoinBalance(screen, coins, positionY, null);
+	}
+
+	/**
+	 * Draws the coin balance like {@link #drawCoinBalance(Screen, int, int)},
+	 * plus a "+N" beside it and a short flash of the coin when gold comes
+	 * in.
+	 *
+	 * @param screen
+	 *            Screen to draw on.
+	 * @param coins
+	 *            Coin balance to display.
+	 * @param positionY
+	 *            Baseline Y coordinate of the text.
+	 * @param gain
+	 *            Gold gain effect, or null for none.
+	 */
+	public void drawCoinBalance(final Screen screen, final int coins,
+								final int positionY, final HudGainEffect gain) {
 		final int iconSize = 14;
 		final int iconTextGap = 6;
+		long now = System.currentTimeMillis();
+		double pulse = gain == null ? 0 : gain.pulse(now);
 
 		backBufferGraphics.setFont(fontRegular);
 		String balanceString = Integer.toString(coins);
@@ -664,12 +665,25 @@ public final class DrawManager {
 				+ fontRegularMetrics.stringWidth(balanceString);
 		int startX = (screen.getWidth() - totalWidth) / 2;
 
-		backBufferGraphics.setColor(Color.YELLOW);
-		backBufferGraphics.fillOval(startX, positionY - iconSize + 1,
-				iconSize, iconSize);
-		backBufferGraphics.setColor(Color.WHITE);
+		// The coin swells a little and turns pale for a moment on a gain.
+		int grow = (int) Math.round(3 * pulse);
+		backBufferGraphics.setColor(blend(Color.YELLOW, Color.WHITE, pulse * 0.7));
+		backBufferGraphics.fillOval(startX - grow, positionY - iconSize + 1
+				- grow, iconSize + 2 * grow, iconSize + 2 * grow);
+		backBufferGraphics.setColor(blend(Color.WHITE, Color.YELLOW, pulse));
 		backBufferGraphics.drawString(balanceString, startX + iconSize
 				+ iconTextGap, positionY);
+		if (gain != null)
+			gain.draw(backBufferGraphics, fontRegular, startX + totalWidth + 5,
+					false, positionY, now);
+	}
+
+	/** @return Colour between a and b (amount 0 = a, 1 = b). */
+	private static Color blend(final Color a, final Color b, final double amount) {
+		double p = Math.max(0, Math.min(1, amount));
+		return new Color((int) Math.round(a.getRed() + (b.getRed() - a.getRed()) * p),
+				(int) Math.round(a.getGreen() + (b.getGreen() - a.getGreen()) * p),
+				(int) Math.round(a.getBlue() + (b.getBlue() - a.getBlue()) * p));
 	}
 
 	/**
