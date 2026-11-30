@@ -38,8 +38,8 @@ public final class BossBalance {
 
 	static {
 		Map<String, Double> d = new LinkedHashMap<String, Double>();
-		d.put("fortress.sideCoreHealth", 40.0);
-		d.put("fortress.centerCoreHealth", 60.0);
+		d.put("fortress.sideCoreHealth", 50.0);
+		d.put("fortress.centerCoreHealth", 75.0);
 		d.put("fortress.defeatPoints", 1000.0);
 		d.put("fortress.sway", 6.0);
 		d.put("fortress.restTime", 1.2);
@@ -63,7 +63,7 @@ public final class BossBalance {
 		d.put("fortress.sweep.crossfireGap", 0.35);
 		d.put("fortress.sweep.crossfireSpeed", 3.0);
 		d.put("fortress.sweep.stunTime", 2.0);
-		d.put("raider.health", 110.0);
+		d.put("raider.health", 140.0);
 		d.put("raider.defeatPoints", 1500.0);
 		d.put("raider.speed", 1.6);
 		d.put("raider.patrol.time", 4.0);
