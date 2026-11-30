@@ -965,6 +965,8 @@ public class GameScreen extends Screen {
 		this.levelsCompletedRun = this.initialLevelsCompletedRun;
 		refundCoinsCollectedThisLevel();
 		this.scoreGain.clear();
+		this.freezeWave.clear();
+		this.bossItemFrames = -1;
 		this.tookDamage = false; // a restarted level can still be flawless
 		this.levelFinished = false;
 		initialize();
