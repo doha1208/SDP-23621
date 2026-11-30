@@ -854,22 +854,21 @@ public final class DrawManager {
 	 */
 	/** Horizontal space reserved for the "LIVES" label. */
 	private static final int LIVES_LABEL_WIDTH = 46;
-	/** Horizontal space reserved per life icon. */
-	private static final int LIVES_ICON_SPACING = 35;
+	/** Horizontal space reserved per life heart. */
+	private static final int LIVES_ICON_SPACING = 22;
+	/** Size of a life heart, the same heart the life item uses. */
+	private static final int LIVES_ICON_SIZE = 22;
 
 	public void drawLives(final Screen screen, final int lives) {
 		backBufferGraphics.setFont(fontRegular);
 		backBufferGraphics.setColor(Color.WHITE);
 		backBufferGraphics.drawString("LIVES", 20, 25);
 
-		Ship dummyShip = new Ship(0, 0, Core.getSelectedShipType());
-		// Life icons use the ship look chosen in Customize (A1).
-		shop.ShapeSkin shape = PurchaseManager.getInstance()
-				.getSelectedShape(dummyShip.getType());
-		dummyShip.setShapeSprite(shape == null ? null : shape.getSprite());
+		// Hearts match the life item's icon, so a caught heart reads as +1 here.
 		for (int i = 0; i < lives; i++)
-			drawEntity(dummyShip, 20 + LIVES_LABEL_WIDTH
-					+ LIVES_ICON_SPACING * i, 10);
+			ItemArtwork.drawIcon(backBufferGraphics, ItemAPI.EffectKind.LIFE,
+					24 + LIVES_LABEL_WIDTH + LIVES_ICON_SPACING * i, 9,
+					LIVES_ICON_SIZE);
 	}
 
 	/** Baseline Y of the top-centre level indicator, kept off y=25 so it
