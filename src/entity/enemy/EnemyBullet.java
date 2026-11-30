@@ -9,6 +9,7 @@ import java.util.concurrent.ConcurrentHashMap;
 import engine.DrawManager;
 import engine.DrawManager.SpriteType;
 import entity.Entity;
+import entity.Hit;
 
 /**
  * A bullet fired by an enemy. Kept separate from {@link entity.Bullet},
@@ -17,7 +18,7 @@ import entity.Entity;
  * shots keep their angle, and is drawn and hit-tested along its direction
  * of flight.
  */
-public final class EnemyBullet extends Entity {
+public final class EnemyBullet extends Entity implements Hit.Shaped {
 
 	/** Thickness of the bullet (its width when flying straight down). */
 	public static final int WIDTH = 6;
@@ -217,6 +218,23 @@ public final class EnemyBullet extends Entity {
 	public boolean isOutside(final int width, final int height, final int top) {
 		return this.y + this.height < top || this.y > height
 				|| this.x + this.width < 0 || this.x > width;
+	}
+
+	/**
+	 * Tests the pellet's drawn pixels against a box, so a diagonal shot
+	 * hits only where it is actually drawn, not the empty corners of its
+	 * box.
+	 */
+	@Override
+	public boolean touchesBox(final double boxX, final double boxY,
+			final double boxWidth, final double boxHeight) {
+		int centerX = (int) Math.round(this.x + this.width / 2.0);
+		int centerY = (int) Math.round(this.y + this.height / 2.0);
+		for (int[] run : this.shape)
+			if (Hit.boxes(centerX + run[0], centerY + run[1], run[2], 1,
+					boxX, boxY, boxWidth, boxHeight))
+				return true;
+		return false;
 	}
 
 	/** @return Horizontal speed, pixels per frame. */

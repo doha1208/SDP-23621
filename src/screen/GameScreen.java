@@ -38,6 +38,7 @@ import engine.PlayerSounds;
 import engine.soundEngine.ItemSounds;
 import entity.Bullet;
 import entity.Damage;
+import entity.Hit;
 import entity.BulletPool;
 import entity.Entity;
 import entity.boss.BossFight;
@@ -1588,6 +1589,10 @@ public class GameScreen extends Screen {
 	 * @return Result of the collision test.
 	 */
 	private boolean checkCollision(final Entity a, final Entity b) {
+		// Bullets are tested by the shape they are drawn in, turned to
+		// where they fly, so diagonal shots hit only what they touch.
+		if (a instanceof Hit.Shaped || b instanceof Hit.Shaped)
+			return Hit.touches(a, b);
 		// Calculate center point of the entities in both axis.
 		int centerAX = a.getPositionX() + a.getWidth() / 2;
 		int centerAY = a.getPositionY() + a.getHeight() / 2;

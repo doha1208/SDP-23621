@@ -14,7 +14,7 @@ import engine.DrawManager.SpriteType;
  * @author <a href="mailto:RobertoIA1987@gmail.com">Roberto Izquierdo Amo</a>
  * 
  */
-public class Bullet extends Entity {
+public class Bullet extends Entity implements Hit.Shaped {
 	/** Dimensions of an ordinary player or enemy bullet. */
 	public static final int DEFAULT_WIDTH = 6;
 	public static final int DEFAULT_HEIGHT = 10;
@@ -193,6 +193,18 @@ public class Bullet extends Entity {
 	 */
 	public final void setPower(final double power) {
 		this.power = Math.max(0, Math.min(1, power));
+	}
+
+	/**
+	 * Tests the bullet as drawn (Team Entities): its rectangle turned to
+	 * where it flies, so diagonal shots hit what they look like they hit.
+	 */
+	@Override
+	public boolean touchesBox(final double x, final double y,
+			final double boxWidth, final double boxHeight) {
+		return Hit.turnedBox(this.positionX + this.width / 2.0,
+				this.positionY + this.height / 2.0, this.speedX, this.speed,
+				this.width / 2.0, this.height / 2.0, x, y, boxWidth, boxHeight);
 	}
 
 	/** @return Bullet power share, 0 (none) to 1 (full). */
