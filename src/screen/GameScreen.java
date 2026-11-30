@@ -1055,7 +1055,8 @@ public class GameScreen extends Screen {
 		// item bar starts (y=42), so enemies entering from the top and the
 		// stars do not show through it (Team Entities).
 		drawManager.fillBox(0, 0, this.width, HUD_BAND_HEIGHT, Color.BLACK);
-		drawManager.drawScore(this, this.score, this.scoreGain);
+		drawManager.drawScore(this, this.score, this.scoreGain,
+				this.items.scoreBoostActive());
 		drawManager.drawLives(this, this.lives);
 		if (this.timedRun != null)
 			drawManager.drawRunProgress(this, this.timedRun.label());

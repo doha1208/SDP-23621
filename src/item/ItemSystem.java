@@ -381,6 +381,14 @@ public final class ItemSystem {
         return null;
     }
 
+    /** True while the score boost item is running. */
+    public boolean scoreBoostActive() {
+        if (!isLevelActive()) return false;
+        for (EffectView effect : api.getView().effects)
+            if (effect.item.effectKind == EffectKind.SCORE_BOOST) return true;
+        return false;
+    }
+
     /** true means enemies must not move (freeze). */
     public boolean enemiesFrozen() { return api.getModifiers().enemyMovementBlocked; }
 

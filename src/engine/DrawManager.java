@@ -871,6 +871,24 @@ public final class DrawManager {
 	 */
 	public void drawScore(final Screen screen, final int score,
 			final HudGainEffect gain) {
+		drawScore(screen, score, gain, false);
+	}
+
+	/**
+	 * Draws the score with its gain effect and, while the score boost item
+	 * runs, flames behind it and a flickering fire-coloured value.
+	 *
+	 * @param screen
+	 *            Screen to draw on.
+	 * @param score
+	 *            Current score.
+	 * @param gain
+	 *            Score gain effect, or null for none.
+	 * @param burning
+	 *            True while the score boost is active.
+	 */
+	public void drawScore(final Screen screen, final int score,
+			final HudGainEffect gain, final boolean burning) {
 		int textY = 25;
 		long now = System.currentTimeMillis();
 		double pulse = gain == null ? 0 : gain.pulse(now);
@@ -884,13 +902,29 @@ public final class DrawManager {
 		int scoreX = screen.getWidth() - SCORE_ZONE_MARGIN - scoreWidth;
 		int labelX = scoreX - SCORE_LABEL_GAP - labelWidth;
 
+		int lift = (int) Math.round(2 * pulse);
+		if (burning) {
+			ScoreFire.draw(backBufferGraphics, labelX, scoreX + scoreWidth,
+					textY, now);
+			// A dark outline keeps the text readable over the flames.
+			backBufferGraphics.setColor(new Color(40, 5, 0));
+			for (int dx = -1; dx <= 1; dx++)
+				for (int dy = -1; dy <= 1; dy++)
+					if (dx != 0 || dy != 0) {
+						backBufferGraphics.drawString(label, labelX + dx,
+								textY + dy);
+						backBufferGraphics.drawString(scoreString,
+								scoreX + dx, textY - lift + dy);
+					}
+		}
+
 		backBufferGraphics.setColor(Color.WHITE);
 		backBufferGraphics.drawString(label, labelX, textY);
 
 		// The value lights up and lifts a pixel or two for a moment.
-		backBufferGraphics.setColor(blend(Color.GREEN, Color.WHITE, pulse * 0.8));
-		backBufferGraphics.drawString(scoreString, scoreX,
-				textY - (int) Math.round(2 * pulse));
+		Color valueColor = burning ? ScoreFire.textColor(now) : Color.GREEN;
+		backBufferGraphics.setColor(blend(valueColor, Color.WHITE, pulse * 0.8));
+		backBufferGraphics.drawString(scoreString, scoreX, textY - lift);
 		if (gain != null)
 			gain.draw(backBufferGraphics, fontRegular, labelX - 6, true,
 					textY, now);
