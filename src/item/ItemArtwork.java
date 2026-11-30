@@ -70,8 +70,8 @@ public final class ItemArtwork {
     }
 
     private static final Color OUTLINE = new Color(10, 18, 29);
-    private static final Color BRASS = new Color(232, 190, 80);
-    private static final Color BRASS_DARK = new Color(160, 120, 40);
+    private static final Color BRASS = new Color(255, 228, 115);
+    private static final Color BRASS_DARK = new Color(215, 170, 65);
 
     private static boolean filled(String[] rows, int row, int col) {
         return row >= 0 && row < rows.length && col >= 0 && col < rows[row].length()
