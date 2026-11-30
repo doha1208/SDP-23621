@@ -319,9 +319,23 @@ public final class DrawManager {
 	 */
 	public void completeDrawing(final Screen screen) {
 		setWorldOffset(0, 0);
-		if (graphics != null)
+		if (graphics == null)
+			return;
+		double scale = frame.getScale();
+		if (scale == 1) {
 			graphics.drawImage(backBuffer, frame.getInsets().left,
 					frame.getInsets().top, frame);
+			return;
+		}
+		// Shown bigger than drawn; smooth scaling keeps every pixel the
+		// same size at a non-whole scale like 1.5.
+		((Graphics2D) graphics).setRenderingHint(
+				RenderingHints.KEY_INTERPOLATION,
+				RenderingHints.VALUE_INTERPOLATION_BILINEAR);
+		graphics.drawImage(backBuffer, frame.getInsets().left,
+				frame.getInsets().top,
+				(int) Math.round(backBuffer.getWidth() * scale),
+				(int) Math.round(backBuffer.getHeight() * scale), frame);
 	}
 
 	/**

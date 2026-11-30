@@ -33,6 +33,12 @@ public final class Core {
 	private static final int WIDTH = 448;
 	/** Height of current screen. */
 	private static final int HEIGHT = 520;
+	/**
+	 * Window scale: the game draws at WIDTH x HEIGHT and the window shows it
+	 * this many times bigger (lowered if it does not fit the screen).
+	 * Override with -Dgame.scale=1 for the original size.
+	 */
+	private static final double DEFAULT_SCALE = 1.5;
 	/** Max fps of current screen. */
 	private static final int FPS = 60;
 
@@ -117,7 +123,7 @@ public final class Core {
 			e.printStackTrace();
 		}
 
-		frame = new Frame(WIDTH, HEIGHT);
+		frame = new Frame(WIDTH, HEIGHT, windowScale());
 		DrawManager.getInstance().setFrame(frame);
 		int width = frame.getWidth();
 		int height = frame.getHeight();
@@ -371,6 +377,22 @@ public final class Core {
 	 */
 	public static InputManager getInputManager() {
 		return InputManager.getInstance();
+	}
+
+	/**
+	 * @return Window scale from -Dgame.scale, or the default 1.5 when it is
+	 *         missing or not a number.
+	 */
+	private static double windowScale() {
+		String value = System.getProperty("game.scale");
+		if (value == null)
+			return DEFAULT_SCALE;
+		try {
+			return Double.parseDouble(value.trim());
+		} catch (NumberFormatException e) {
+			LOGGER.warning("Ignoring game.scale=" + value);
+			return DEFAULT_SCALE;
+		}
 	}
 
 	/**
