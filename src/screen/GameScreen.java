@@ -334,6 +334,12 @@ public class GameScreen extends Screen {
 
 	/** Boss of stages 5 and 10 (Team Entities boss overhaul); null on normal stages. */
 	private BossFight boss;
+	/** Shortest wait between two timed item drops in a boss fight, seconds. */
+	private static final double BOSS_ITEM_MIN_SECONDS = 8;
+	/** Longest wait between two timed item drops in a boss fight, seconds. */
+	private static final double BOSS_ITEM_MAX_SECONDS = 14;
+	/** Frames until the next timed item drop in a boss fight. */
+	private int bossItemFrames = -1;
 	/** Default menu flow; the original constructor remains for stage diagnostics. */
 	private final boolean timedRunMode;
 	private TimedRun timedRun;
@@ -606,10 +612,11 @@ public class GameScreen extends Screen {
 
 			this.ship.update();
 			updateDashEffect(); // Team CS
-			if (this.boss != null)
+			if (this.boss != null) {
 				this.boss.update(this.enemyManager, playerCenterX(),
 						playerCenterY(), this.items.enemiesFrozen());
-			else {
+				updateBossItemDrops();
+			} else {
 				this.levelDirector.update(this.enemyManager, playerCenterX(),
 						playerCenterY());
 				// Upgrade catch-up (Team Entities); none in the timed run.
@@ -1240,6 +1247,31 @@ public class GameScreen extends Screen {
 		this.bullets.removeAll(recyclable);
 		BulletPool.recycle(recyclable);
 		manageEnemyCollisions();
+	}
+
+	/**
+	 * Boss fights have no waves to drop items, so one drops in under the
+	 * HUD at a random spot every 8 to 14 seconds while the boss is alive.
+	 */
+	private void updateBossItemDrops() {
+		if (this.boss.isDefeated() || this.boss.isFinished()) {
+			this.bossItemFrames = -1;
+			return;
+		}
+		if (this.bossItemFrames < 0)
+			this.bossItemFrames = nextBossItemFrames();
+		if (--this.bossItemFrames > 0)
+			return;
+		double x = 30 + Math.random() * (this.width - 60);
+		this.items.dropAt(x, SEPARATION_LINE_HEIGHT + 40);
+		this.bossItemFrames = nextBossItemFrames();
+	}
+
+	/** @return Random wait until the next boss-fight item drop, in frames. */
+	private int nextBossItemFrames() {
+		double seconds = BOSS_ITEM_MIN_SECONDS + Math.random()
+				* (BOSS_ITEM_MAX_SECONDS - BOSS_ITEM_MIN_SECONDS);
+		return (int) Math.round(seconds * this.fps);
 	}
 
 	/**

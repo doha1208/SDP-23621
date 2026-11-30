@@ -310,6 +310,12 @@ public final class ItemSystem {
             enemy.getPositionY() + enemy.getHeight() / 2.0);
     }
 
+    /** Drops one item at a point, as a special enemy would. Used for timed drops in boss fights. */
+    public void dropAt(double x, double y) {
+        if (!isLevelActive()) return;
+        api.onEnemyDefeated(DropSource.SPECIAL_ENEMY, x, y);
+    }
+
     /** Called when the player is hit, before taking a life. true means the shield blocked it, so no damage. */
     public boolean tryBlockHit() { return api.tryBlockHit(); }
 
