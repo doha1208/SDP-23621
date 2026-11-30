@@ -34,6 +34,12 @@ final class ItemBalance {
     final int spreadFrontGap, spreadDiagonal, spreadWideDiagonal;
     /** true: an upgrade's drop decay counts the stacks of all upgrades together, not just its own (Team Entities). */
     final boolean sharedUpgradeDecay;
+    /**
+     * Upgrade balance (Team Entities): when an upgrade drops, each upgrade's pick weight is multiplied by
+     * this once per stack it is behind the upgrade the player has most of, so the lagging one comes more
+     * often and the pull grows with the gap. 1 turns it off.
+     */
+    final double upgradeBalanceBoost;
     /** Own per-kill chance for upgrades, rolled apart from basic items; null keeps one shared roll (Team Entities). */
     final Double upgradeDropProbability;
     /**
@@ -129,6 +135,9 @@ final class ItemBalance {
 
         regularDropProbability = probability(settings, "drop.regular.probability", 0.15);
         sharedUpgradeDecay = flag(settings, "drop.upgradeDecay.shared", false);
+        upgradeBalanceBoost = number(settings, "drop.upgradeBalance.boost", 1.0);
+        if (upgradeBalanceBoost < 1)
+            throw invalid("drop.upgradeBalance.boost", upgradeBalanceBoost, ">= 1");
         upgradeDropProbability = raw(settings, "drop.upgrade.probability") == null ? null
             : probability(settings, "drop.upgrade.probability", 0);
         upgradeFloors = new int[MAX_FLOOR_LEVEL + 1];

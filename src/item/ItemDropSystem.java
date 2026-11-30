@@ -164,6 +164,47 @@ class ItemDropSystem {
         return spawned;
     }
 
+    /**
+     * Upgrade balance (Team Entities): upgrades share one drop count, but which one drops leans to the
+     * one the player has fewer of. Each candidate upgrade's weight is multiplied by
+     * drop.upgradeBalance.boost once per stack it is behind the most-owned upgrade, so the bigger the
+     * gap, the stronger the pull. The upgrades' combined weight stays the same, so how many upgrades
+     * drop does not change. Upgrade drops still on the field count as owned, so a drop that has not been
+     * caught yet does not make the same kind come again. Basic items are left alone.
+     *
+     * @return The total of all weights (unchanged up to rounding).
+     */
+    private double balanceUpgrades(Map<String, Double> weights, double total, Map<String, Integer> stacks) {
+        if (balance.upgradeBalanceBoost <= 1) return total;
+        Map<String, Integer> have = new LinkedHashMap<String, Integer>();
+        for (String itemId : weights.keySet())
+            if (isUpgrade(itemId)) have.put(itemId, owned(itemId, stacks));
+        if (have.size() < 2) return total;
+        int most = 0;
+        for (int count : have.values()) most = Math.max(most, count);
+        double before = 0, after = 0;
+        Map<String, Double> raised = new LinkedHashMap<String, Double>();
+        for (Map.Entry<String, Integer> entry : have.entrySet()) {
+            double weight = weights.get(entry.getKey());
+            double boosted = weight * Math.pow(balance.upgradeBalanceBoost, most - entry.getValue());
+            raised.put(entry.getKey(), boosted);
+            before += weight;
+            after += boosted;
+        }
+        // Rescale so the upgrades together keep their share: only the split between them changes.
+        for (Map.Entry<String, Double> entry : raised.entrySet())
+            weights.put(entry.getKey(), entry.getValue() * before / after);
+        return total;
+    }
+
+    /** Stacks the player owns of an item plus drops of it still on the field. */
+    private int owned(String itemId, Map<String, Integer> stacks) {
+        Integer count = stacks.get(itemId);
+        int owned = count == null ? 0 : Math.max(0, count);
+        for (DroppedItem item : items.values()) if (itemId.equals(item.info.itemId)) owned++;
+        return owned;
+    }
+
     /** Upgrades stack for the run (EffectKind.isRunUpgrade); every other kind is a basic item. */
     private boolean isUpgrade(String itemId) {
         ItemInfo info = definitions.find(itemId);
@@ -202,6 +243,7 @@ class ItemDropSystem {
                 selected = entry.getKey();
             }
         }
+        total = balanceUpgrades(weights, total, stacks);
         if (!Double.isFinite(total)) throw new IllegalStateException("invalid drop weights");
         if (weights.isEmpty()) return null; // every remaining candidate is at max stacks
         if (weights.size() > 1) {
