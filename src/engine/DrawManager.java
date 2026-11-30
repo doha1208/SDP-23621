@@ -840,7 +840,26 @@ public final class DrawManager {
 	 *            Current score.
 	 */
 	public void drawScore(final Screen screen, final int score) {
+		drawScore(screen, score, null);
+	}
+
+	/**
+	 * Draws the score like {@link #drawScore(Screen, int)}, plus a "+N"
+	 * left of the label and a short flash of the value when points come
+	 * in, so gains show at the score instead of where the enemy died.
+	 *
+	 * @param screen
+	 *            Screen to draw on.
+	 * @param score
+	 *            Current score.
+	 * @param gain
+	 *            Score gain effect, or null for none.
+	 */
+	public void drawScore(final Screen screen, final int score,
+			final HudGainEffect gain) {
 		int textY = 25;
+		long now = System.currentTimeMillis();
+		double pulse = gain == null ? 0 : gain.pulse(now);
 
 		backBufferGraphics.setFont(fontRegular);
 		String label = "SCORE";
@@ -854,8 +873,13 @@ public final class DrawManager {
 		backBufferGraphics.setColor(Color.WHITE);
 		backBufferGraphics.drawString(label, labelX, textY);
 
-		backBufferGraphics.setColor(Color.GREEN);
-		backBufferGraphics.drawString(scoreString, scoreX, textY);
+		// The value lights up and lifts a pixel or two for a moment.
+		backBufferGraphics.setColor(blend(Color.GREEN, Color.WHITE, pulse * 0.8));
+		backBufferGraphics.drawString(scoreString, scoreX,
+				textY - (int) Math.round(2 * pulse));
+		if (gain != null)
+			gain.draw(backBufferGraphics, fontRegular, labelX - 6, true,
+					textY, now);
 	}
 
 	/**
@@ -1880,19 +1904,6 @@ public final class DrawManager {
 	}
 
 
-	/**
-	 * Draws the points shown when enemies are destroyed.
-	 * AUTHORED BY: VFX TEAM (Effection)
-	 * Any further inquiries please contact us.
-	 *
-	 * @param screen Screen to draw on.
-	 * @param effect Points effect to draw.
-	 */
-	public void drawPointsEffect(final Screen screen,
-								 final PointsEffect effect) {
-		if (effect != null)
-			effect.draw(backBufferGraphics, screen.getWidth(), fontRegular);
-	}
 
 	/**
 	 * Draws the Warp In effect while the ship beams in.

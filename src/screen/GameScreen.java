@@ -33,7 +33,6 @@ import engine.GlitchEffect;
 import engine.PurchaseManager;
 import engine.MeteorManager;
 import engine.ScreenShake;
-import engine.PointsEffect;
 import engine.PlayerSounds;
 import engine.soundEngine.ItemSounds;
 import entity.Bullet;
@@ -120,10 +119,6 @@ public class GameScreen extends Screen {
 	private static final int LOW_HEALTH_EFFECT_DURATION = 5000;
 	/** Coins awarded when a regular enemy's drop chance succeeds. */
 	private static final int COIN_VALUE = 1;
-	/** Delay before the extra score boost popup follows the normal one (ms, Team CS). */
-	private static final int SCORE_BOOST_POPUP_DELAY = 250;
-	/** The extra score boost popup starts this much lower, so the two can be told apart (px, Team CS). */
-	private static final int SCORE_BOOST_POPUP_OFFSET_Y = 14;
 	/** Minimum time between two pause-key toggles, to debounce the key. */
 	private static final int PAUSE_KEY_DEBOUNCE = 200;
 	/** Minimum time between two pause-menu cursor moves. */
@@ -276,8 +271,8 @@ public class GameScreen extends Screen {
 	private boolean cometTrailOn;
 	/** Bonus meteor and its diamonds. AUTHORED BY: VFX TEAM (Effection) */
 	private MeteorManager meteors;
-	/** Points shown when enemies are destroyed. AUTHORED BY: VFX TEAM (Effection) */
-	private PointsEffect pointsEffect;
+	/** "+N" beside the score when points come in, score boost included. */
+	private final HudGainEffect scoreGain = new HudGainEffect(new Color(190, 255, 190));
 	/** Ghost Trail ship effect, null if not bought or switched off. AUTHORED BY: VFX TEAM (Effection) */
 	private engine.GhostTrail ghostTrail;
 	/** Diamonds earned this run but not yet cashed out; lost on death,
@@ -285,8 +280,6 @@ public class GameScreen extends Screen {
 	private int pendingDiamonds;
 	/** Levels cleared alive during the current run. */
 	private int levelsCompletedRun;
-	/** Score boost popups waiting to be shown (Team CS): {due time, x, y, points, bonus ship 1/0}. */
-	private List<long[]> scoreBoostPopups;
 	/** Item system of this run (Team CS). Kept across levels by ItemSystem. */
 	private ItemSystem items;
 	/** Item slot keys (Z, X, C, ...) held last frame, so holding a key uses it once. */
@@ -461,8 +454,6 @@ public class GameScreen extends Screen {
 		this.glitch = new GlitchEffect();
 		this.screenShake = new ScreenShake();
 		this.meteors = new MeteorManager(this.level, this.width, this.height,SEPARATION_LINE_HEIGHT);
-		this.pointsEffect = new PointsEffect(SEPARATION_LINE_HEIGHT);
-		this.scoreBoostPopups = new ArrayList<long[]>(); // Item System (Team CS)
 		// Warp In effect, null if not bought or switched off. AUTHORED BY: VFX TEAM (Effection) */
 		if (PurchaseManager.getInstance().isEffectOn("warp_in")) {
 			this.warpIn = new engine.WarpIn();
@@ -484,7 +475,7 @@ public class GameScreen extends Screen {
 				new ItemSystem.GameHooks() {
 					public int getLives() { return lives; }
 					public void addLife() { lives++; }
-					public void addScore(final int points) { score += points; }
+					public void addScore(final int points) { score += points; scoreGain.add(points); }
 				});
 
 		// Special input delay / countdown.
@@ -638,7 +629,6 @@ public class GameScreen extends Screen {
 		else
 			this.items.pauseClock();
 		manageCollisions();
-		showScoreBoostPopups(); // Item System (Team CS)
 		cleanBullets();
 		this.enemyManager.updateEffects();
 		updateParticles(); // AUTHORED BY: VFX TEAM (Effection)
@@ -969,6 +959,7 @@ public class GameScreen extends Screen {
 		this.pendingDiamonds = this.initialPendingDiamonds;
 		this.levelsCompletedRun = this.initialLevelsCompletedRun;
 		refundCoinsCollectedThisLevel();
+		this.scoreGain.clear();
 		this.tookDamage = false; // a restarted level can still be flawless
 		this.levelFinished = false;
 		initialize();
@@ -1055,14 +1046,11 @@ public class GameScreen extends Screen {
 			drawManager.setWorldOffset(0, 0);
 		}
 
-		// Points popups (above the dim, under the HUD). AUTHORED BY: VFX TEAM (Effection)
-		drawManager.drawPointsEffect(this, this.pointsEffect);
-
 		// Interface. A solid band behind the score bar, down to where the
 		// item bar starts (y=42), so enemies entering from the top and the
 		// stars do not show through it (Team Entities).
 		drawManager.fillBox(0, 0, this.width, HUD_BAND_HEIGHT, Color.BLACK);
-		drawManager.drawScore(this, this.score);
+		drawManager.drawScore(this, this.score, this.scoreGain);
 		drawManager.drawLives(this, this.lives);
 		if (this.timedRun != null)
 			drawManager.drawRunProgress(this, this.timedRun.label());
@@ -1205,7 +1193,9 @@ public class GameScreen extends Screen {
 									continue;
 								break;
 							}
-							this.score += this.items.scoreFor(enemy.getPointValue());
+							int points = this.items.scoreFor(enemy.getPointValue());
+							this.score += points;
+							this.scoreGain.add(points);
 							this.shipsDestroyed++;
 							spawnSparkles(enemy);
 							enemy.destroy();
@@ -1216,11 +1206,6 @@ public class GameScreen extends Screen {
 										aliveEnemyCenters());
 							// Light shake: kills come often now (Team Entities).
 							this.screenShake.trigger(KILL_SHAKE_SHARE);
-							this.pointsEffect.spawn(
-									enemy.getPositionX() + enemy.getWidth() / 2,
-									enemy.getPositionY() + enemy.getHeight() / 2,
-									enemy.getPointValue());
-							queueScoreBoostPopup(enemy, enemy.getPointValue(), false); // Item System (Team CS)
 							maybeGainCoins(enemy);
 							this.items.onEnemyDefeated(enemy, false);
 							showUnlockedAchievement(Core.getAchievementManager()
@@ -1284,8 +1269,9 @@ public class GameScreen extends Screen {
 			return true;
 		}
 		if (hit.points > 0) {
-			this.score += this.items.scoreFor(hit.points);
-			this.pointsEffect.spawn((int) hit.x, (int) hit.y, hit.points);
+			int points = this.items.scoreFor(hit.points);
+			this.score += points;
+			this.scoreGain.add(points);
 		}
 		this.screenShake.trigger();
 		SoundManager.getInstance().playSfx(Sound.ENEMY_EXPLOSION);
@@ -1518,50 +1504,6 @@ public class GameScreen extends Screen {
 			if (down && !this.itemSlotKeysHeld[slot])
 				this.items.useSlot(slot);
 			this.itemSlotKeysHeld[slot] = down;
-		}
-	}
-
-	/**
-	 * While a score boost is on, the normal points popup shows the base
-	 * points and a second popup with the extra points follows a moment
-	 * later, a little lower (Team CS). The score itself already includes
-	 * the extra points.
-	 *
-	 * @param enemy
-	 *            Enemy that was just destroyed.
-	 * @param points
-	 *            Base points the enemy was worth.
-	 * @param bonusShip
-	 *            Whether it is the bonus ship (uses its own popup style).
-	 */
-	private void queueScoreBoostPopup(final Entity enemy, final int points,
-									  final boolean bonusShip) {
-		int extra = this.items.scoreBonus(points);
-		if (extra <= 0)
-			return;
-		this.scoreBoostPopups.add(new long[] {
-				System.currentTimeMillis() + SCORE_BOOST_POPUP_DELAY,
-				enemy.getPositionX() + enemy.getWidth() / 2,
-				enemy.getPositionY() + enemy.getHeight() / 2
-						+ SCORE_BOOST_POPUP_OFFSET_Y, extra,
-				bonusShip ? 1 : 0 });
-	}
-
-	/** Shows the queued score boost popups whose time has come (Team CS). */
-	private void showScoreBoostPopups() {
-		long now = System.currentTimeMillis();
-		Iterator<long[]> iterator = this.scoreBoostPopups.iterator();
-		while (iterator.hasNext()) {
-			long[] popup = iterator.next();
-			if (popup[0] > now)
-				continue;
-			if (popup[4] == 1)
-				this.pointsEffect.spawnBonus((int) popup[1], (int) popup[2],
-						(int) popup[3]);
-			else
-				this.pointsEffect.spawn((int) popup[1], (int) popup[2],
-						(int) popup[3]);
-			iterator.remove();
 		}
 	}
 
