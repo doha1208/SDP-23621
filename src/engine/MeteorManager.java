@@ -15,6 +15,7 @@ import entity.Bullet;
 import entity.DiamondDrop;
 import entity.EnemyShip;
 import entity.Entity;
+import entity.Hit;
 import entity.Meteor;
 import entity.Ship;
 
@@ -152,9 +153,9 @@ public class MeteorManager {
 	}
 
 	/** @return True when two entities overlap (same test as GameScreen). */
+	/** Bullets count by their drawn shape, as in the game (Team Entities). */
 	private static boolean overlaps(final Entity a, final Entity b) {
-		return Math.abs((a.getPositionX() + a.getWidth() / 2) - (b.getPositionX() + b.getWidth() / 2)) < a.getWidth() / 2 + b.getWidth() / 2
-				&& Math.abs((a.getPositionY() + a.getHeight() / 2) - (b.getPositionY() + b.getHeight() / 2))< a.getHeight() / 2 + b.getHeight() / 2;
+		return Hit.touches(a, b);
 	}
     
 	// Lumpy rock, 9x9 cells of 2 px: # rock, o crater, . empty.
