@@ -2,12 +2,14 @@ package engine;
 
 import java.awt.AlphaComposite;
 import java.awt.Graphics2D;
+import java.awt.RenderingHints;
 import entity.EnemyShip;
 import java.awt.Color;
 import java.awt.Font;
 import java.awt.FontFormatException;
 import java.awt.FontMetrics;
 import java.awt.Graphics;
+import java.awt.geom.AffineTransform;
 import java.awt.image.BufferedImage;
 import java.io.IOException;
 import java.util.LinkedHashMap;
@@ -367,6 +369,17 @@ public final class DrawManager {
 		// If the entity is a Bullet fired by the PLAYER (speed < 0), stretch its sprite to match its actual dimensions.
 		if (entity instanceof entity.Bullet && ((entity.Bullet) entity).isPlayerShot()) {
 			boolean[][] image = spriteMap.get(entity.getSpriteType());
+			// Turn the upright sprite to where the bullet flies (spread item's
+			// diagonal, aimed and back shots).
+			AffineTransform upright = g2d.getTransform();
+			Object strokeControl = g2d.getRenderingHint(
+					RenderingHints.KEY_STROKE_CONTROL);
+			g2d.rotate(heading((entity.Bullet) entity),
+					positionX + entity.getWidth() / 2.0,
+					positionY + entity.getHeight() / 2.0);
+			// Keeps turned pixels edge to edge, with no gaps between them.
+			g2d.setRenderingHint(RenderingHints.KEY_STROKE_CONTROL,
+					RenderingHints.VALUE_STROKE_PURE);
 			if (image != null && image.length > 0) {
 				// Calculate how much to stretch each pixel of the sprite
 				double scaleX = (double) entity.getWidth() / image.length;
@@ -385,6 +398,10 @@ public final class DrawManager {
 					}
 				}
 			}
+			g2d.setTransform(upright);
+			g2d.setRenderingHint(RenderingHints.KEY_STROKE_CONTROL,
+					strokeControl != null ? strokeControl
+							: RenderingHints.VALUE_STROKE_DEFAULT);
 		} else {
 			// For all other entities (ships, enemies, and ENEMY bullets), use the standard 2x pixel drawing
 			drawSprite(entity.getSpriteType(), positionX, positionY,
@@ -1794,11 +1811,34 @@ public final class DrawManager {
 	 * @param bullet Player bullet.
 	 */
 	public void drawBulletTrail(final Entity bullet) {
-		if (bullet != null)
+		if (bullet == null)
+			return;
+		if (!(bullet instanceof entity.Bullet)) {
 			BulletTrail.draw(backBufferGraphics, bullet.getPositionX(),
-					bullet.getPositionY(), bullet.getWidth(),
-					bullet.getHeight(), bullet instanceof entity.Bullet
-							&& ((entity.Bullet) bullet).getSpeed() > 0);
+					bullet.getPositionY(), bullet.getWidth(), bullet.getHeight());
+			return;
+		}
+		// Drawn as for a bullet flying up, then turned so the trail stays
+		// behind a diagonal, aimed or back shot.
+		Graphics2D g2d = (Graphics2D) backBufferGraphics;
+		AffineTransform upright = g2d.getTransform();
+		g2d.rotate(heading((entity.Bullet) bullet),
+				bullet.getPositionX() + bullet.getWidth() / 2.0,
+				bullet.getPositionY() + bullet.getHeight() / 2.0);
+		BulletTrail.draw(backBufferGraphics, bullet.getPositionX(),
+				bullet.getPositionY(), bullet.getWidth(), bullet.getHeight());
+		g2d.setTransform(upright);
+	}
+
+	/**
+	 * @param bullet Player bullet.
+	 * @return Clockwise turn, in radians, from straight up to where the
+	 *         bullet flies; 0 for a bullet flying straight up.
+	 */
+	private static double heading(final entity.Bullet bullet) {
+		if (bullet.getSpeedX() == 0 && bullet.getSpeed() <= 0)
+			return 0;
+		return Math.atan2(bullet.getSpeedX(), -bullet.getSpeed());
 	}
 
 	/**
