@@ -112,6 +112,15 @@ public final class EnemyManager implements Iterable<Enemy> {
 	}
 
 	/**
+	 * A freeze item was just taken: hold every enemy on the field now. A
+	 * second freeze taken while one runs only restarts its time, so without
+	 * this the enemies that came in since the first one would keep moving.
+	 */
+	public void holdAllForFreeze() {
+		this.frozenEnemies.addAll(this.enemies);
+	}
+
+	/**
 	 * Moves every enemy and lets them shoot. Call only while gameplay runs.
 	 *
 	 * @param frozen  True while the freeze item is active. It holds only the

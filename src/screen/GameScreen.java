@@ -1522,10 +1522,13 @@ public class GameScreen extends Screen {
 			if (event.type == EventType.ITEM_COLLECTED
 					|| event.type == EventType.ITEM_USED) {
 				ItemSounds.play(event.itemId);
-				// Freeze sends a shockwave from the ship over the field.
-				if ("freeze".equals(event.itemId))
+				// Freeze sends a shockwave from the ship over the field and
+				// holds every enemy there, also when it restarts a running one.
+				if ("freeze".equals(event.itemId)) {
 					this.freezeWave.trigger((int) playerCenterX(),
 							(int) playerCenterY());
+					this.enemyManager.holdAllForFreeze();
+				}
 			}
 		}
 	}
