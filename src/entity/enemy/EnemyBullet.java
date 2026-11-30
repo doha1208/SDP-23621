@@ -32,6 +32,8 @@ public final class EnemyBullet extends Entity {
 	private final double velocityX;
 	/** Vertical speed, pixels per frame, positive is down. */
 	private final double velocityY;
+	/** Frames since it was fired; drives the blinking. */
+	private int age;
 
 	/**
 	 * @param centerX   Center x where the bullet appears.
@@ -77,11 +79,12 @@ public final class EnemyBullet extends Entity {
 		this.y += this.velocityY;
 		this.positionX = (int) Math.round(this.x);
 		this.positionY = (int) Math.round(this.y);
+		this.age++;
 	}
 
 	/**
-	 * Draws the bullet pointing where it flies: a rounded pellet with an
-	 * hot red rim, a darker tail and a pale core that leans to the
+	 * Draws the bullet pointing where it flies: a rounded pellet with a
+	 * blinking red-to-yellow rim, a darker tail and a pale core that leans to the
 	 * front, so it reads as an enemy shot and shows its direction.
 	 *
 	 * The pixels are worked out once for the bullet's direction and moved
@@ -94,13 +97,41 @@ public final class EnemyBullet extends Entity {
 		int centerY = (int) Math.round(this.y + this.height / 2.0);
 		for (int[] run : this.shape)
 			drawManager.fillBox(centerX + run[0], centerY + run[1], run[2], 1,
-					COLORS[run[3]]);
+					PALETTES[this.age % BLINK_FRAMES][run[3]]);
 	}
 
-	/** Pellet colors: hot red rim, dark red tail, pale pink core. */
-	private static final Color[] COLORS = { new Color(255, 60, 80),
-			new Color(165, 20, 45), new Color(255, 220, 225) };
-	/** Index in {@link #COLORS}. */
+	/** Dim end of the blink: hot red rim, dark red tail, pale pink core. */
+	private static final Color[] RED = { new Color(255, 50, 70),
+			new Color(150, 15, 40), new Color(255, 210, 215) };
+	/** Bright end of the blink: yellow rim, orange tail, white core. */
+	private static final Color[] FLASH = { new Color(255, 235, 90),
+			new Color(240, 120, 30), Color.WHITE };
+	/** Frames for one blink, red to bright and back. */
+	private static final int BLINK_FRAMES = 16;
+	/**
+	 * Colors for each frame of the blink, worked out once. The bullet
+	 * pulses between red and bright yellow so it stands out on any
+	 * background; each bullet starts at red when fired.
+	 */
+	private static final Color[][] PALETTES = new Color[BLINK_FRAMES][];
+	static {
+		for (int frame = 0; frame < BLINK_FRAMES; frame++) {
+			double half = BLINK_FRAMES / 2.0;
+			double amount = frame < half ? frame / half
+					: (BLINK_FRAMES - frame) / half;
+			PALETTES[frame] = new Color[RED.length];
+			for (int i = 0; i < RED.length; i++)
+				PALETTES[frame][i] = mix(RED[i], FLASH[i], amount);
+		}
+	}
+
+	private static Color mix(final Color a, final Color b, final double amount) {
+		return new Color(
+				(int) Math.round(a.getRed() + (b.getRed() - a.getRed()) * amount),
+				(int) Math.round(a.getGreen() + (b.getGreen() - a.getGreen()) * amount),
+				(int) Math.round(a.getBlue() + (b.getBlue() - a.getBlue()) * amount));
+	}
+	/** Index in a palette. */
 	private static final int RIM = 0;
 	private static final int TAIL = 1;
 	private static final int CORE = 2;
