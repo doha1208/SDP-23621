@@ -57,12 +57,10 @@ public final class GameplayHud {
             }
 
             g.setFont(font);
-            // Keep the approved three-heart layout stable, allowing additional lives to extend it.
-            int livesRight = HEART_START_X + (Math.max(3, lives) - 1) * HEART_SPACING + 18;
-            int coinCenter = (livesRight + levelLeft) / 2;
-            int scoreLeft = width - 8 - g.getFontMetrics().stringWidth(Integer.toString(score))
-                    - 8 - g.getFontMetrics().stringWidth("SCORE");
-            int diamondCenter = (levelLeft + levelWidth + scoreLeft) / 2;
+            // Mirror currency groups around the screen center, independent of life and score counts.
+            int currencyOffset = width / 6;
+            int coinCenter = width / 2 - currencyOffset;
+            int diamondCenter = width / 2 + currencyOffset;
             drawCurrency(g, coinCenter, coins, false, goldGain);
             drawCurrency(g, diamondCenter, diamonds, true, null);
         } finally { g.dispose(); }

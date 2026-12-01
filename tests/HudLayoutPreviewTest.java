@@ -52,7 +52,10 @@ public final class HudLayoutPreviewTest {
                     diamond.x - 2, 28, 56);
             Rectangle diamondText = bounds(image, Color.WHITE, diamond.x + diamond.width + 2, 448, 28, 56);
             aligned(label, heart, "Heart"); aligned(coin, coinText, "Coin"); aligned(diamond, diamondText, "Diamond");
-            check(coin.getCenterX() < 224 && diamond.getCenterX() > 224, "Currencies flank the level");
+            Rectangle coinGroup = coin.union(coinText);
+            Rectangle diamondGroup = diamond.union(diamondText);
+            check(Math.abs((coinGroup.getCenterX() + diamondGroup.getCenterX()) / 2 - 224) <= 2,
+                    "Currency groups mirror around the level");
             check(coin.y > label.y + label.height + 8, "Space between the two HUD rows");
             check(diamond.y + diamond.height < GameplayHud.SEPARATOR_Y - 8, "Space above separator");
             g.setColor(new Color(8, 14, 24)); g.fillRect(0, 59, 448, 18);
