@@ -74,17 +74,26 @@ public final class CheatModeTest {
         CheatMode.reset();
         GameScreen game = stage(6);
 
-        // Off: the F keys do nothing.
+        // Off: the F keys do nothing, and the run counts as clean.
         tap(game, KeyEvent.VK_F2);
         tap(game, KeyEvent.VK_F1);
         check(!CheatMode.isEnabled() && !CheatMode.isInvincible(), "F keys do nothing while off");
         check(!(Boolean) get(game, "cheatSkip"), "F1 does not clear the stage while off");
+        check(!CheatMode.usedThisRun(), "Keys pressed while off do not count as cheating");
+        tap(game, KeyEvent.VK_DEAD_GRAVE);
+        check(CheatMode.isEnabled(), "The dead-key code of the same key also toggles");
+        tap(game, KeyEvent.VK_DEAD_GRAVE);
+        check(!CheatMode.isEnabled() && !CheatMode.usedThisRun(),
+                "Only turning cheat mode on and off does not count as cheating");
 
         // ~ turns it on; F2 makes the ship take no hits.
         tap(game, KeyEvent.VK_BACK_QUOTE);
         check(CheatMode.isEnabled(), "~ turns cheat mode on");
         tap(game, KeyEvent.VK_F2);
         check(CheatMode.isInvincible(), "F2 turns invincibility on");
+        check(CheatMode.usedThisRun(), "A cheat key marks the run");
+        CheatMode.newRun();
+        check(CheatMode.usedThisRun(), "A new run that starts invincible is still a cheated run");
         int lives = (Integer) get(game, "lives");
         call(game, "hitPlayer");
         check((Integer) get(game, "lives") == lives, "No life lost while invincible");
@@ -104,11 +113,17 @@ public final class CheatModeTest {
         // F4: +1000 gold and +100 diamonds (taken back after the check).
         int coins = CurrencyManager.getInstance().getCoins();
         int diamonds = DiamondManager.getInstance().getDiamonds();
-        tap(game, KeyEvent.VK_F4);
-        check(CurrencyManager.getInstance().getCoins() == coins + 1000, "F4 adds 1000 gold");
-        check(DiamondManager.getInstance().getDiamonds() == diamonds + 100, "F4 adds 100 diamonds");
-        CurrencyManager.getInstance().trySpend(1000);
-        DiamondManager.getInstance().trySpend(100);
+        try {
+            tap(game, KeyEvent.VK_F4);
+            check(CurrencyManager.getInstance().getCoins() == coins + 1000, "F4 adds 1000 gold");
+            check(DiamondManager.getInstance().getDiamonds() == diamonds + 100, "F4 adds 100 diamonds");
+        } finally {
+            // The balances are saved at once; always give the test money back.
+            CurrencyManager.getInstance().trySpend(
+                    CurrencyManager.getInstance().getCoins() - coins);
+            DiamondManager.getInstance().trySpend(
+                    DiamondManager.getInstance().getDiamonds() - diamonds);
+        }
 
         // F1: the stage clears on the next frame.
         tap(game, KeyEvent.VK_F1);
@@ -142,6 +157,9 @@ public final class CheatModeTest {
         tap(last, KeyEvent.VK_F5);
         check(!(Boolean) get(last, "cheatSkip"), "F5 does nothing on stage 10");
         check(last.getGameState().getLevel() == 10, "Stage 10 keeps its own level");
+
+        CheatMode.newRun();
+        check(!CheatMode.usedThisRun(), "A new run starts clean");
 
         // ~ again turns it all off.
         tap(game, KeyEvent.VK_F2);

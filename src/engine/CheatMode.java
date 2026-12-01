@@ -4,7 +4,7 @@ import java.awt.event.KeyEvent;
 
 /**
  * Demo cheats (Team Entities). The ~ key turns cheat mode on and off; while
- * it is on, F1 to F4 work in the game:
+ * it is on, F1 to F5 work in the game:
  * <ul>
  * <li>F1: clear the current stage at once.</li>
  * <li>F2: invincibility on/off.</li>
@@ -14,12 +14,21 @@ import java.awt.event.KeyEvent;
  * stages 5-9).</li>
  * </ul>
  * The state lasts until the game closes, so it carries over from stage to
- * stage. Turning cheat mode off also turns invincibility off.
+ * stage. Turning cheat mode off also turns invincibility off. A run in
+ * which any cheat was used is kept out of the high scores and the run-end
+ * achievements.
  */
 public final class CheatMode {
 
-	/** Toggles cheat mode (the ` / ~ key). */
-	public static final int TOGGLE = KeyEvent.VK_BACK_QUOTE;
+	/**
+	 * Keys that toggle cheat mode: the key left of 1, which reports a
+	 * different code on some layouts (` / ~ on US and Korean, a dead key on
+	 * many European ones, half/full width on Japanese).
+	 */
+	private static final int[] TOGGLE_KEYS = { KeyEvent.VK_BACK_QUOTE,
+			KeyEvent.VK_DEAD_GRAVE, KeyEvent.VK_DEAD_TILDE,
+			KeyEvent.VK_DEAD_CIRCUMFLEX, KeyEvent.VK_HALF_WIDTH,
+			KeyEvent.VK_FULL_WIDTH };
 	/** Clears the current stage. */
 	public static final int NEXT_STAGE = KeyEvent.VK_F1;
 	/** Toggles invincibility. */
@@ -36,14 +45,18 @@ public final class CheatMode {
 	/** Diamonds added by F4. */
 	public static final int DIAMONDS = 100;
 
-	/** Keys watched for a fresh press. */
-	private static final int[] KEYS = { TOGGLE, NEXT_STAGE, INVINCIBLE,
+	/** Cheat keys watched for a fresh press. */
+	private static final int[] KEYS = { NEXT_STAGE, INVINCIBLE,
 			MAX_UPGRADES, MONEY, NEXT_BOSS };
 
 	private static boolean enabled;
 	private static boolean invincible;
-	/** Key states from the last check, so holding a key acts once. */
+	/** True once a cheat was used in this run. */
+	private static boolean usedThisRun;
+	/** Cheat key states from the last check, so holding a key acts once. */
 	private static final boolean[] WAS_DOWN = new boolean[KEYS.length];
+	/** Whether a toggle key was down at the last check. */
+	private static boolean toggleWasDown;
 
 	private CheatMode() {
 	}
@@ -75,23 +88,44 @@ public final class CheatMode {
 			invincible = !invincible;
 	}
 
+	/** Notes that a cheat changed this run. */
+	public static void markUsed() {
+		usedThisRun = true;
+	}
+
+	/**
+	 * @return True if a cheat was used in this run, or invincibility is on;
+	 *         such a run sets no high score and no run-end achievements.
+	 */
+	public static boolean usedThisRun() {
+		return usedThisRun || isInvincible();
+	}
+
+	/** A new run starts: no cheat used in it yet. */
+	public static void newRun() {
+		usedThisRun = false;
+	}
+
 	/**
 	 * Reads the cheat keys once a frame and handles the ~ toggle.
 	 *
 	 * @param input Keyboard state.
-	 * @return The cheat key pressed this frame (F1 to F4) while cheat mode
+	 * @return The cheat key pressed this frame (F1 to F5) while cheat mode
 	 *         is on, or -1 for none.
 	 */
 	public static int poll(final InputManager input) {
+		boolean toggleDown = false;
+		for (int key : TOGGLE_KEYS)
+			toggleDown |= input.isKeyDown(key);
+		if (toggleDown && !toggleWasDown)
+			setEnabled(!enabled);
+		toggleWasDown = toggleDown;
+
 		int pressed = -1;
 		for (int i = 0; i < KEYS.length; i++) {
 			boolean down = input.isKeyDown(KEYS[i]);
-			if (down && !WAS_DOWN[i]) {
-				if (KEYS[i] == TOGGLE)
-					setEnabled(!enabled);
-				else if (enabled && pressed < 0)
-					pressed = KEYS[i];
-			}
+			if (down && !WAS_DOWN[i] && enabled && pressed < 0)
+				pressed = KEYS[i];
 			WAS_DOWN[i] = down;
 		}
 		return pressed;
@@ -113,6 +147,8 @@ public final class CheatMode {
 	/** Back to off, for tests. */
 	public static void reset() {
 		setEnabled(false);
+		usedThisRun = false;
+		toggleWasDown = false;
 		for (int i = 0; i < WAS_DOWN.length; i++)
 			WAS_DOWN[i] = false;
 	}

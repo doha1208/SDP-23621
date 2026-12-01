@@ -237,7 +237,7 @@ public class GameScreen extends Screen {
 	private int score;
 	/** Player lives left. */
 	private int lives;
-	/** F1 in cheat mode: clear this stage on the next check (Team Entities). */
+	/** F1 or F5 in cheat mode: clear this stage on the next check (Team Entities). */
 	private boolean cheatSkip;
 	/** F5 in cheat mode: the boss stage to go to next, or 0 for the usual next stage. */
 	private int cheatNextLevel;
@@ -680,10 +680,16 @@ public class GameScreen extends Screen {
 			if (this.boss != null)
 				this.boss.stop();
 			if (this.cheatSkip) {
-				// Skipped by cheat: what is left on the field blows up and
-				// the boss leaves (the stage no longer updates it).
-				for (Enemy enemy : this.enemyManager)
-					enemy.destroy();
+				// Skipped by cheat: what is left on the field blows up, with
+				// one explosion sound for all, and the boss leaves (the stage
+				// no longer updates it).
+				boolean any = false;
+				for (Enemy enemy : this.enemyManager) {
+					any |= !enemy.isDestroyed();
+					enemy.destroy(false);
+				}
+				if (any)
+					SoundManager.getInstance().playSfx(Sound.ENEMY_EXPLOSION);
 				this.boss = null;
 			}
 
@@ -696,8 +702,9 @@ public class GameScreen extends Screen {
 				this.pendingDiamonds += this.level;
 				this.pendingDiamonds += this.meteors.collectRemaining(); // VFX TEAM (Effection): collects remaining diamonds from the meteor and adds them to pending
 				// A timed clear counts as a campaign win for the existing achievements.
-				// A stage skipped by cheat earns no achievements.
-				if (!this.cheatSkip) {
+				// A stage cleared in a run that used cheats earns no
+				// achievements (a skip by F1/F5 marks the run too).
+				if (!CheatMode.usedThisRun()) {
 				int achievementLevel = this.timedRunMode ? Core.getNumLevels() : this.level;
 				String shipId = Core.getShipId(this.ship.getType());
 				showUnlockedAchievements(Core.getAchievementManager()
@@ -1384,6 +1391,8 @@ public class GameScreen extends Screen {
 		int key = CheatMode.poll(inputManager);
 		if (key < 0)
 			return;
+		// Any cheat key keeps this run out of the records.
+		CheatMode.markUsed();
 		boolean playing = this.inputDelay.checkFinished() && !this.levelFinished
 				&& this.lives > 0;
 		if (key == CheatMode.NEXT_STAGE && playing) {
