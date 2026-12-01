@@ -8,6 +8,7 @@ import java.nio.file.Path;
 import engine.Core;
 import engine.GameSettings;
 import engine.GameState;
+import engine.GameplayHud;
 import engine.GhostTrail;
 import engine.InputManager;
 import entity.Ship;
@@ -116,7 +117,8 @@ public final class ShipVerticalMoveTest {
 
         // The top limit comes from res/ship.properties (move.topLimit).
         check(highestWith("0.25") == HEIGHT / 4, "move.topLimit=0.25 lets the ship reach a quarter from the top");
-        check(highestWith("0") == 40, "move.topLimit=0 stops at the line under the score bar");
+        // The line under the score bar sits just below the HUD separator.
+        check(highestWith("0") == GameplayHud.SEPARATOR_Y + 1, "move.topLimit=0 stops at the line under the score bar");
         check(highestWith("1") == startY, "move.topLimit=1 keeps the ship on its starting row");
         check(highestWith("abc") == top, "An invalid value falls back to the default");
         check(highestWith("1.5") == top, "An out-of-range value falls back to the default");
