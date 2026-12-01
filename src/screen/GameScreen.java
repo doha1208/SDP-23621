@@ -1085,10 +1085,13 @@ public class GameScreen extends Screen {
 				this.scoreGain, this.goldGain, this.items.scoreBoostActive());
 		drawManager.drawHorizontalLine(this, SEPARATION_LINE_HEIGHT - 1);
 		drawManager.drawItemHud(this, this.items); // Item System (Team CS)
-		if (CheatMode.isEnabled())
-			drawManager.drawSmallString(CheatMode.isInvincible()
-					? "CHEAT  GOD" : "CHEAT", 6, this.height - 6,
-					new Color(255, 80, 200));
+		// Cheat mode: a small green tag in the bottom-right corner.
+		if (CheatMode.isEnabled()) {
+			String tag = CheatMode.isInvincible() ? "CHEAT GOD" : "CHEAT";
+			drawManager.drawSmallString(tag, this.width - 6
+					- drawManager.getSmallStringWidth(tag), this.height - 6,
+					Color.GREEN);
+		}
 		// Keep the boss name and health bar below the shifted item strip.
 		BossHud.drawHealthBar(drawManager, this, this.boss,
 				70 + engine.GameplayHud.ITEM_OFFSET_Y);
