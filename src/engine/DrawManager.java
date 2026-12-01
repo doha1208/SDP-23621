@@ -605,7 +605,11 @@ public final class DrawManager {
 	 *            Item system of the current run.
 	 */
 	public void drawItemHud(final Screen screen, final ItemSystem items) {
-		ItemArtwork.drawHud(backBufferGraphics, items.api().getView(), screen.getWidth(), fontRegular);
+		Graphics g = backBufferGraphics.create();
+		try {
+			g.translate(0, GameplayHud.ITEM_OFFSET_Y);
+			ItemArtwork.drawHud(g, items.api().getView(), screen.getWidth(), fontRegular);
+		} finally { g.dispose(); }
 	}
 
 	/**
@@ -854,6 +858,22 @@ public final class DrawManager {
 			backBufferGraphics.drawLine(j, 0, j, screen.getHeight() - 1);
 	}
 
+	/** Shared baseline of the lives and score labels, above the currency row. */
+	private static final int HUD_LABEL_BASELINE = 21;
+
+	/** Cached header artwork, initialized after the game font has loaded. */
+	private GameplayHud gameplayHud;
+
+	/** Renders the two-row gameplay HUD without changing balances or scores. */
+	public void drawGameplayHud(final Screen screen, final int lives, final int score,
+			final String levelLabel, final String levelValue, final int coins, final int diamonds,
+			final HudGainEffect scoreGain, final HudGainEffect goldGain, final boolean burning) {
+		if (gameplayHud == null) gameplayHud = new GameplayHud(fontRegular);
+		drawScore(screen, score, scoreGain, burning);
+		gameplayHud.draw((Graphics2D) backBufferGraphics, screen.getWidth(), lives, score,
+				levelLabel, levelValue, coins, diamonds, goldGain);
+	}
+
 	/** Margin between the score text and the right edge of the screen. */
 	private static final int SCORE_ZONE_MARGIN = 8;
 	/** Horizontal gap between the "SCORE" label and the value. */
@@ -906,7 +926,7 @@ public final class DrawManager {
 	 */
 	public void drawScore(final Screen screen, final int score,
 			final HudGainEffect gain, final boolean burning) {
-		int textY = 25;
+		int textY = HUD_LABEL_BASELINE;
 		long now = System.currentTimeMillis();
 		double pulse = gain == null ? 0 : gain.pulse(now);
 
