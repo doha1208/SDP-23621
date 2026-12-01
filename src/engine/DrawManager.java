@@ -1404,7 +1404,8 @@ public final class DrawManager {
 		int boxHeight = Math.max(iconHeight, line * 2) + pad * 2;
 		int visibleX = screen.getWidth() - boxWidth - 6;
 		int hiddenX = screen.getWidth() + 2;
-		int boxY = 80;
+		// Clear the shifted item strip and boss health bar before showing the popup.
+		int boxY = 80 + GameplayHud.ITEM_OFFSET_Y + 8;
 		int boxX = visibleX;
 
 		if (elapsedMilliseconds < slideInMilliseconds)
