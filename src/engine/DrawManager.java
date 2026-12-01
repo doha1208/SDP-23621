@@ -1238,11 +1238,6 @@ public final class DrawManager {
 	 *            Keys to show, already worded for the current state.
 	 */
 	public void drawKeyHints(final Screen screen, final String hints) {
-		drawKeyHints(screen, hints, 0);
-	}
-
-	/** Draws a hint on a separate row above the normal bottom hint. */
-	public void drawKeyHints(final Screen screen, final String hints, final int rowAboveBottom) {
 		Font hintFont = fontRegular;
 		FontMetrics metrics = fontRegularMetrics;
 		int maxWidth = screen.getWidth() - 20;
@@ -1256,8 +1251,7 @@ public final class DrawManager {
 		backBufferGraphics.setColor(Color.GRAY);
 		backBufferGraphics.drawString(hints,
 				(screen.getWidth() - metrics.stringWidth(hints)) / 2,
-				screen.getHeight() - fontRegularMetrics.getHeight() * 2
-						- Math.max(0, rowAboveBottom) * (fontRegularMetrics.getHeight() + 6));
+				screen.getHeight() - fontRegularMetrics.getHeight() * 2);
 	}
 
 	/**
