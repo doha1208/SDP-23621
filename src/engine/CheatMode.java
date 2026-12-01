@@ -10,6 +10,8 @@ import java.awt.event.KeyEvent;
  * <li>F2: invincibility on/off.</li>
  * <li>F3: every run upgrade to its most stacks.</li>
  * <li>F4: 1000 gold and 100 diamonds.</li>
+ * <li>F5: straight to the next boss stage (5 from stages 1-4, 10 from
+ * stages 5-9).</li>
  * </ul>
  * The state lasts until the game closes, so it carries over from stage to
  * stage. Turning cheat mode off also turns invincibility off.
@@ -26,6 +28,8 @@ public final class CheatMode {
 	public static final int MAX_UPGRADES = KeyEvent.VK_F3;
 	/** Adds gold and diamonds. */
 	public static final int MONEY = KeyEvent.VK_F4;
+	/** Jumps to the next boss stage. */
+	public static final int NEXT_BOSS = KeyEvent.VK_F5;
 
 	/** Gold added by F4. */
 	public static final int GOLD = 1000;
@@ -34,7 +38,7 @@ public final class CheatMode {
 
 	/** Keys watched for a fresh press. */
 	private static final int[] KEYS = { TOGGLE, NEXT_STAGE, INVINCIBLE,
-			MAX_UPGRADES, MONEY };
+			MAX_UPGRADES, MONEY, NEXT_BOSS };
 
 	private static boolean enabled;
 	private static boolean invincible;
@@ -91,6 +95,19 @@ public final class CheatMode {
 			WAS_DOWN[i] = down;
 		}
 		return pressed;
+	}
+
+	/**
+	 * @param level Current stage.
+	 * @return The next boss stage after it (5, then 10), or -1 from the
+	 *         last boss stage on.
+	 */
+	public static int nextBossStage(final int level) {
+		if (level < 5)
+			return 5;
+		if (level < 10)
+			return 10;
+		return -1;
 	}
 
 	/** Back to off, for tests. */

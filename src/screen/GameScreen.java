@@ -239,6 +239,8 @@ public class GameScreen extends Screen {
 	private int lives;
 	/** F1 in cheat mode: clear this stage on the next check (Team Entities). */
 	private boolean cheatSkip;
+	/** F5 in cheat mode: the boss stage to go to next, or 0 for the usual next stage. */
+	private int cheatNextLevel;
 	/** Request ids for cheat grants; each grant needs its own. */
 	private static int cheatGrants;
 	/** Total bullets shot by the player. */
@@ -1375,7 +1377,8 @@ public class GameScreen extends Screen {
 	/**
 	 * Demo cheats (Team Entities): ~ turns cheat mode on and off, and while
 	 * it is on F1 clears the stage, F2 toggles invincibility, F3 maxes out
-	 * the run upgrades and F4 adds gold and diamonds. See {@link CheatMode}.
+	 * the run upgrades, F4 adds gold and diamonds and F5 goes on to the next
+	 * boss stage. See {@link CheatMode}.
 	 */
 	private void handleCheats() {
 		int key = CheatMode.poll(inputManager);
@@ -1386,6 +1389,12 @@ public class GameScreen extends Screen {
 		if (key == CheatMode.NEXT_STAGE && playing) {
 			this.cheatSkip = true;
 			this.logger.info("Cheat: stage " + this.level + " cleared.");
+		} else if (key == CheatMode.NEXT_BOSS && playing && !this.timedRunMode
+				&& CheatMode.nextBossStage(this.level) > 0) {
+			// Clears this stage like F1; the game then goes on at the boss.
+			this.cheatSkip = true;
+			this.cheatNextLevel = CheatMode.nextBossStage(this.level);
+			this.logger.info("Cheat: on to boss stage " + this.cheatNextLevel + ".");
 		} else if (key == CheatMode.INVINCIBLE) {
 			CheatMode.toggleInvincible();
 			this.logger.info("Cheat: invincible "
@@ -1667,7 +1676,10 @@ public class GameScreen extends Screen {
 	 * @return Current game state.
 	 */
 	public final GameState getGameState() {
-		return new GameState(this.level, this.score, this.lives,
+		// After F5 the state says the stage before the boss, so the game
+		// goes on at the boss stage (Core starts the stage after this one).
+		int level = this.cheatNextLevel > 0 ? this.cheatNextLevel - 1 : this.level;
+		return new GameState(level, this.score, this.lives,
 				this.bulletsShot, this.shipsDestroyed, this.pendingDiamonds,
 				this.levelsCompletedRun, this.coinsCollected);
 	}

@@ -124,6 +124,25 @@ public final class CheatModeTest {
         check(get(boss, "boss") == null, "The boss leaves");
         call(boss, "updateState"); // no boss, no level director: still fine
 
+        // F5: on to the next boss stage (5 from 1-4, 10 from 5-9), none after 10.
+        check(CheatMode.nextBossStage(1) == 5 && CheatMode.nextBossStage(4) == 5,
+                "Stages 1-4 go on to 5");
+        check(CheatMode.nextBossStage(5) == 10 && CheatMode.nextBossStage(9) == 10,
+                "Stages 5-9 go on to 10");
+        check(CheatMode.nextBossStage(10) < 0, "No boss stage after 10");
+        GameScreen early = stage(2);
+        tap(early, KeyEvent.VK_F5);
+        call(early, "updateState");
+        check((Boolean) get(early, "levelFinished"), "F5 clears the stage");
+        check(early.getGameState().getLevel() + 1 == 5, "F5 on stage 2 goes on to stage 5");
+        GameScreen mid = stage(6);
+        tap(mid, KeyEvent.VK_F5);
+        check(mid.getGameState().getLevel() + 1 == 10, "F5 on stage 6 goes on to stage 10");
+        GameScreen last = stage(10);
+        tap(last, KeyEvent.VK_F5);
+        check(!(Boolean) get(last, "cheatSkip"), "F5 does nothing on stage 10");
+        check(last.getGameState().getLevel() == 10, "Stage 10 keeps its own level");
+
         // ~ again turns it all off.
         tap(game, KeyEvent.VK_F2);
         tap(game, KeyEvent.VK_BACK_QUOTE);
