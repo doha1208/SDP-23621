@@ -106,9 +106,9 @@ public class GameScreen extends Screen {
 	/** Time used for the popup to slide out. */
 	private static final int ACHIEVEMENT_POPUP_SLIDE_OUT = 350;
 	/** Height of the interface separation line. */
-	private static final int SEPARATION_LINE_HEIGHT = engine.GameplayHud.SEPARATOR_Y + 1;
+	private static final int SEPARATION_LINE_HEIGHT = 40;
 	/** Height of the solid band behind the score bar; the item bar starts below it. */
-	private static final int HUD_BAND_HEIGHT = SEPARATION_LINE_HEIGHT + 2;
+	private static final int HUD_BAND_HEIGHT = 42;
 	/**
 	 * Screen shake for an enemy kill, as a share of the full shake (5 px).
 	 * Rams, boss parts and the warp-in still shake at full power.
@@ -1055,19 +1055,30 @@ public class GameScreen extends Screen {
 					SEPARATION_LINE_HEIGHT);
 		}
 
-		// Keep entering enemies and stars behind the expanded gameplay header.
+		// Interface. A solid band behind the score bar, down to where the
+		// item bar starts (y=42), so enemies entering from the top and the
+		// stars do not show through it (Team Entities).
 		drawManager.fillBox(0, 0, this.width, HUD_BAND_HEIGHT, Color.BLACK);
-		drawManager.drawGameplayHud(this, this.lives, this.score,
-				this.timedRun == null ? "LEVEL" : this.timedRun.label(),
-				this.timedRun == null ? Integer.toString(this.level) : "",
-				CurrencyManager.getInstance().getCoins(),
-				engine.DiamondManager.getInstance().getDiamonds(),
-				this.scoreGain, this.goldGain, this.items.scoreBoostActive());
+		drawManager.drawScore(this, this.score, this.scoreGain,
+				this.items.scoreBoostActive());
+		drawManager.drawLives(this, this.lives);
+		if (this.timedRun != null)
+			drawManager.drawRunProgress(this, this.timedRun.label());
+		else
+			drawManager.drawLevel(this, this.level);
+		// Explicit Y (36, not the 25 default): the level indicator now
+		// sits centred at y=14, and the coin icon is tall enough that at
+		// y=25 it climbs into the level text above it. Dropping it to its
+		// own row below clears both.
+		drawManager.drawCoinBalance(this, CurrencyManager.getInstance()
+				.getCoins(), 36, this.goldGain);
+		drawManager.drawDiamonds(this, engine.DiamondManager.getInstance()
+				.getDiamonds());
 		drawManager.drawHorizontalLine(this, SEPARATION_LINE_HEIGHT - 1);
 		drawManager.drawItemHud(this, this.items); // Item System (Team CS)
-		// Keep the boss name and health bar below the shifted item strip.
-		BossHud.drawHealthBar(drawManager, this, this.boss,
-				70 + engine.GameplayHud.ITEM_OFFSET_Y);
+		// Boss health bar: fixed overlay a row below the item HUD slots
+		// (y 43-59, Team CS), so the two never collide.
+		BossHud.drawHealthBar(drawManager, this, this.boss, 64);
 		// Low-health glitch (covers game + HUD). AUTHORED BY: VFX TEAM (Effection)
 		this.glitch.setEnabled(this.lowHealthActive && !this.levelFinished);
 		drawManager.drawGlitch(this, this.glitch);
