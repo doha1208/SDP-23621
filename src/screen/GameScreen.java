@@ -15,7 +15,9 @@ import java.util.Set;
 
 import engine.soundEngine.Sound;
 import engine.soundEngine.SoundManager;
+import engine.CheatMode;
 import engine.CoinDropManager;
+import engine.DiamondManager;
 import engine.ControlKeys;
 import engine.Cooldown;
 import engine.Core;
@@ -56,6 +58,9 @@ import entity.Ship;
 import entity.ShipDash;
 import item.ItemSystem;
 import item.ItemAPI.EventType;
+import item.ItemAPI.GrantRequest;
+import item.ItemAPI.GrantSource;
+import item.ItemAPI.GrantTiming;
 import item.ItemAPI.ItemEvent;
 
 /**
@@ -232,6 +237,12 @@ public class GameScreen extends Screen {
 	private int score;
 	/** Player lives left. */
 	private int lives;
+	/** F1 or F5 in cheat mode: clear this stage on the next check (Team Entities). */
+	private boolean cheatSkip;
+	/** F5 in cheat mode: the boss stage to go to next, or 0 for the usual next stage. */
+	private int cheatNextLevel;
+	/** Request ids for cheat grants; each grant needs its own. */
+	private static int cheatGrants;
 	/** Total bullets shot by the player. */
 	private int bulletsShot;
 	/** Total ships destroyed by the player. */
@@ -571,6 +582,7 @@ public class GameScreen extends Screen {
 
 		// Keep scrolling during the countdown and transitions, but not pause.
 		this.starfield.update();
+		handleCheats();
 
 		if (this.inputDelay.checkFinished() && !this.levelFinished) {
 
@@ -653,10 +665,10 @@ public class GameScreen extends Screen {
 			return;
 		}
 
-		boolean isCleared = this.timedRun != null
+		boolean isCleared = this.cheatSkip || (this.timedRun != null
 				? this.timedRun.getPhase() == TimedRun.Phase.WON
 				: this.boss != null ? this.boss.isFinished()
-				: this.levelDirector.isFinished() && this.enemyManager.isEmpty();
+				: this.levelDirector.isFinished() && this.enemyManager.isEmpty());
 		if ((isCleared || this.lives == 0)
 				&& !this.levelFinished) {
 			this.levelFinished = true;
@@ -667,6 +679,19 @@ public class GameScreen extends Screen {
 			this.bullets.clear();
 			if (this.boss != null)
 				this.boss.stop();
+			if (this.cheatSkip) {
+				// Skipped by cheat: what is left on the field blows up, with
+				// one explosion sound for all, and the boss leaves (the stage
+				// no longer updates it).
+				boolean any = false;
+				for (Enemy enemy : this.enemyManager) {
+					any |= !enemy.isDestroyed();
+					enemy.destroy(false);
+				}
+				if (any)
+					SoundManager.getInstance().playSfx(Sound.ENEMY_EXPLOSION);
+				this.boss = null;
+			}
 
 			// Level cleared alive: level N is worth N diamonds, kept pending
 			// until cashed out (see engine.DiamondManager).
@@ -677,6 +702,9 @@ public class GameScreen extends Screen {
 				this.pendingDiamonds += this.level;
 				this.pendingDiamonds += this.meteors.collectRemaining(); // VFX TEAM (Effection): collects remaining diamonds from the meteor and adds them to pending
 				// A timed clear counts as a campaign win for the existing achievements.
+				// A stage cleared in a run that used cheats earns no
+				// achievements (a skip by F1/F5 marks the run too).
+				if (!CheatMode.usedThisRun()) {
 				int achievementLevel = this.timedRunMode ? Core.getNumLevels() : this.level;
 				String shipId = Core.getShipId(this.ship.getType());
 				showUnlockedAchievements(Core.getAchievementManager()
@@ -691,6 +719,7 @@ public class GameScreen extends Screen {
 				if (achievementLevel == Core.getNumLevels())
 					showUnlockedAchievement(Core.getAchievementManager()
 							.recordGameWon(shipId));
+				}
 			}
 		}
 
@@ -1065,6 +1094,13 @@ public class GameScreen extends Screen {
 				this.scoreGain, this.goldGain, this.items.scoreBoostActive());
 		drawManager.drawHorizontalLine(this, SEPARATION_LINE_HEIGHT - 1);
 		drawManager.drawItemHud(this, this.items); // Item System (Team CS)
+		// Cheat mode: a small green tag in the bottom-right corner.
+		if (CheatMode.isEnabled()) {
+			String tag = CheatMode.isInvincible() ? "CHEAT GOD" : "CHEAT";
+			drawManager.drawSmallString(tag, this.width - 6
+					- drawManager.getSmallStringWidth(tag), this.height - 6,
+					Color.GREEN);
+		}
 		// Keep the boss name and health bar below the shifted item strip.
 		BossHud.drawHealthBar(drawManager, this, this.boss,
 				70 + engine.GameplayHud.ITEM_OFFSET_Y);
@@ -1328,7 +1364,7 @@ public class GameScreen extends Screen {
 	 * shooting; only the last life makes it explode (Team Entities).
 	 */
 	private void hitPlayer() {
-		if (this.levelFinished || this.lives <= 0)
+		if (this.levelFinished || this.lives <= 0 || CheatMode.isInvincible())
 			return;
 		if (!this.ship.isDestroyed() && !this.ship.isInvincible()
 				&& !this.items.tryBlockHit()) { // Shield item (Team CS)
@@ -1342,6 +1378,49 @@ public class GameScreen extends Screen {
 			GameEvents.emit(GameEvents.Type.PLAYER_HIT, this.lives); // AUTHORED BY: VFX TEAM (Effection)
 			this.logger.info("Hit on player ship, " + this.lives
 					+ " lives remaining.");
+		}
+	}
+
+	/**
+	 * Demo cheats (Team Entities): ~ turns cheat mode on and off, and while
+	 * it is on F1 clears the stage, F2 toggles invincibility, F3 maxes out
+	 * the run upgrades, F4 adds gold and diamonds and F5 goes on to the next
+	 * boss stage. See {@link CheatMode}.
+	 */
+	private void handleCheats() {
+		int key = CheatMode.poll(inputManager);
+		if (key < 0)
+			return;
+		// Any cheat key keeps this run out of the records.
+		CheatMode.markUsed();
+		boolean playing = this.inputDelay.checkFinished() && !this.levelFinished
+				&& this.lives > 0;
+		if (key == CheatMode.NEXT_STAGE && playing) {
+			this.cheatSkip = true;
+			this.logger.info("Cheat: stage " + this.level + " cleared.");
+		} else if (key == CheatMode.NEXT_BOSS && playing && !this.timedRunMode
+				&& CheatMode.nextBossStage(this.level) > 0) {
+			// Clears this stage like F1; the game then goes on at the boss.
+			this.cheatSkip = true;
+			this.cheatNextLevel = CheatMode.nextBossStage(this.level);
+			this.logger.info("Cheat: on to boss stage " + this.cheatNextLevel + ".");
+		} else if (key == CheatMode.INVINCIBLE) {
+			CheatMode.toggleInvincible();
+			this.logger.info("Cheat: invincible "
+					+ (CheatMode.isInvincible() ? "on." : "off."));
+		} else if (key == CheatMode.MAX_UPGRADES && playing) {
+			for (String itemId : new String[] { "bullet_power", "spread" })
+				while (this.items.api().tryGrant(new GrantRequest(
+						"cheat-" + (++cheatGrants), itemId,
+						GrantSource.REWARD, GrantTiming.NOW)).isSuccess())
+					;
+			this.logger.info("Cheat: upgrades maxed.");
+		} else if (key == CheatMode.MONEY) {
+			CurrencyManager.getInstance().addCoins(CheatMode.GOLD);
+			this.goldGain.add(CheatMode.GOLD);
+			DiamondManager.getInstance().addDiamonds(CheatMode.DIAMONDS);
+			this.logger.info("Cheat: +" + CheatMode.GOLD + " gold, +"
+					+ CheatMode.DIAMONDS + " diamonds.");
 		}
 	}
 
@@ -1606,7 +1685,10 @@ public class GameScreen extends Screen {
 	 * @return Current game state.
 	 */
 	public final GameState getGameState() {
-		return new GameState(this.level, this.score, this.lives,
+		// After F5 the state says the stage before the boss, so the game
+		// goes on at the boss stage (Core starts the stage after this one).
+		int level = this.cheatNextLevel > 0 ? this.cheatNextLevel - 1 : this.level;
+		return new GameState(level, this.score, this.lives,
 				this.bulletsShot, this.shipsDestroyed, this.pendingDiamonds,
 				this.levelsCompletedRun, this.coinsCollected);
 	}

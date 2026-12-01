@@ -5,6 +5,7 @@ import java.io.IOException;
 import java.util.Collections;
 import java.util.List;
 
+import engine.CheatMode;
 import engine.Cooldown;
 import engine.Core;
 import engine.GameState;
@@ -74,8 +75,11 @@ public class ScoreScreen extends Screen {
 		this.livesRemaining = gameState.getLivesRemaining();
 		this.bulletsShot = gameState.getBulletsShot();
 		this.shipsDestroyed = gameState.getShipsDestroyed();
-		Core.getAchievementManager().recordAccuracy(this.bulletsShot,
-				this.shipsDestroyed, gameState.getLevelsCompletedRun());
+		// A run that used cheats sets no record and earns no achievements.
+		boolean cheated = CheatMode.usedThisRun();
+		if (!cheated)
+			Core.getAchievementManager().recordAccuracy(this.bulletsShot,
+					this.shipsDestroyed, gameState.getLevelsCompletedRun());
 		this.isNewRecord = false;
 		this.name = "AAA".toCharArray();
 		this.nameCharSelected = 0;
@@ -84,9 +88,9 @@ public class ScoreScreen extends Screen {
 
 		try {
 			this.highScores = Core.getFileManager().loadHighScores();
-			if (highScores.size() < MAX_HIGH_SCORE_NUM
+			if (!cheated && (highScores.size() < MAX_HIGH_SCORE_NUM
 					|| highScores.get(highScores.size() - 1).getScore()
-					< this.score)
+					< this.score))
 				this.isNewRecord = true;
 
 		} catch (IOException e) {

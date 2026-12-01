@@ -196,12 +196,23 @@ public class Enemy extends Entity {
 
 	/** Destroys the enemy and starts its explosion. */
 	public final void destroy() {
+		destroy(true);
+	}
+
+	/**
+	 * Destroys the enemy and starts its explosion.
+	 *
+	 * @param withSound False to skip the explosion sound, when many blow up
+	 *                  at once and one sound is played for all of them.
+	 */
+	public final void destroy(final boolean withSound) {
 		if (this.destroyed)
 			return;
 		this.destroyed = true;
 		this.health = 0;
 		this.spriteType = SpriteType.Explosion;
-		SoundManager.getInstance().playSfx(Sound.ENEMY_EXPLOSION);
+		if (withSound)
+			SoundManager.getInstance().playSfx(Sound.ENEMY_EXPLOSION);
 	}
 
 	/**

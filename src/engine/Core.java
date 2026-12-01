@@ -153,6 +153,7 @@ public final class Core {
 		do {
 			gameState = new GameState(startLevel, 0, MAX_LIVES, 0, 0, 0);
 			entity.boss.BossRoster.newRun(); // New run, new boss order (Team Entities).
+			CheatMode.newRun(); // No cheats used in the new run yet (Team Entities).
 
 			switch (returnCode) {
 			case 1:
