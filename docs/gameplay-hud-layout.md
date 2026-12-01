@@ -1,9 +1,7 @@
 # Gameplay HUD alignment and spacing
 
-This visual update targets `team-entities/improvement-2`, the version used for
-playtesting. It depends on that branch's heart artwork and HUD gain effects;
-those changes are not yet in main. No unrelated improvement-2 changes are
-included in the PR diff against its target branch.
+This visual update targets `main`, which now contains the heart artwork and
+HUD gain effects used during playtesting. The change is limited to HUD layout.
 
 - Align the visible heart pixels with the LIVES text and use an 18px artboard.
 - Increase LEVEL to 16pt and align its visual center with the other labels.
@@ -32,6 +30,6 @@ different score/currency lengths. Inspect normal stages and boss stages,
 active item indicators, score-boost fire, pause/resume, and level transitions.
 
 The screenshot below is rendered offscreen using the real HUD drawing code.
-Space/ESC cash-out hint spacing is a separate local change and is excluded.
+Space/ESC cash-out hint spacing is a separate PR.
 
 ![Gameplay HUD layout cases](screenshots/gameplay-hud-layout.png)
