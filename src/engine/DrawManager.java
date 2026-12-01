@@ -2,12 +2,14 @@ package engine;
 
 import java.awt.AlphaComposite;
 import java.awt.Graphics2D;
+import java.awt.RenderingHints;
 import entity.EnemyShip;
 import java.awt.Color;
 import java.awt.Font;
 import java.awt.FontFormatException;
 import java.awt.FontMetrics;
 import java.awt.Graphics;
+import java.awt.geom.AffineTransform;
 import java.awt.image.BufferedImage;
 import java.io.IOException;
 import java.util.LinkedHashMap;
@@ -19,7 +21,6 @@ import screen.MenuItem;
 import screen.Screen;
 import screen.Starfield;
 import entity.Boss;
-import entity.Coin;
 import entity.DiamondDrop;
 import entity.Entity;
 import entity.Meteor;
@@ -318,9 +319,23 @@ public final class DrawManager {
 	 */
 	public void completeDrawing(final Screen screen) {
 		setWorldOffset(0, 0);
-		if (graphics != null)
+		if (graphics == null)
+			return;
+		double scale = frame.getScale();
+		if (scale == 1) {
 			graphics.drawImage(backBuffer, frame.getInsets().left,
 					frame.getInsets().top, frame);
+			return;
+		}
+		// Shown bigger than drawn; smooth scaling keeps every pixel the
+		// same size at a non-whole scale like 1.5.
+		((Graphics2D) graphics).setRenderingHint(
+				RenderingHints.KEY_INTERPOLATION,
+				RenderingHints.VALUE_INTERPOLATION_BILINEAR);
+		graphics.drawImage(backBuffer, frame.getInsets().left,
+				frame.getInsets().top,
+				(int) Math.round(backBuffer.getWidth() * scale),
+				(int) Math.round(backBuffer.getHeight() * scale), frame);
 	}
 
 	/**
@@ -367,12 +382,26 @@ public final class DrawManager {
 		// If the entity is a Bullet fired by the PLAYER (speed < 0), stretch its sprite to match its actual dimensions.
 		if (entity instanceof entity.Bullet && ((entity.Bullet) entity).isPlayerShot()) {
 			boolean[][] image = spriteMap.get(entity.getSpriteType());
+			// Turn the upright sprite to where the bullet flies (spread item's
+			// diagonal, aimed and back shots).
+			AffineTransform upright = g2d.getTransform();
+			Object strokeControl = g2d.getRenderingHint(
+					RenderingHints.KEY_STROKE_CONTROL);
+			g2d.rotate(heading((entity.Bullet) entity),
+					positionX + entity.getWidth() / 2.0,
+					positionY + entity.getHeight() / 2.0);
+			// Keeps turned pixels edge to edge, with no gaps between them.
+			g2d.setRenderingHint(RenderingHints.KEY_STROKE_CONTROL,
+					RenderingHints.VALUE_STROKE_PURE);
 			if (image != null && image.length > 0) {
 				// Calculate how much to stretch each pixel of the sprite
 				double scaleX = (double) entity.getWidth() / image.length;
 				double scaleY = (double) entity.getHeight() / image[0].length;
 
-				backBufferGraphics.setColor(entity.getColor());
+				// Bullet power turns the bullet bluer stack by stack.
+				backBufferGraphics.setColor(BulletTrail.mix(entity.getColor(),
+						BulletTrail.POWER_BLUE,
+						(float) ((entity.Bullet) entity).getPower()));
 				for (int i = 0; i < image.length; i++) {
 					for (int j = 0; j < image[i].length; j++) {
 						if (image[i][j]) {
@@ -385,6 +414,10 @@ public final class DrawManager {
 					}
 				}
 			}
+			g2d.setTransform(upright);
+			g2d.setRenderingHint(RenderingHints.KEY_STROKE_CONTROL,
+					strokeControl != null ? strokeControl
+							: RenderingHints.VALUE_STROKE_DEFAULT);
 		} else {
 			// For all other entities (ships, enemies, and ENEMY bullets), use the standard 2x pixel drawing
 			drawSprite(entity.getSpriteType(), positionX, positionY,
@@ -471,22 +504,17 @@ public final class DrawManager {
 	}
 
 	/**
-	 * Draws a dropped coin as a filled circle (GoG - Currency System).
-	 * Coins have no entry in the shared sprite file, so they are drawn
-	 * here instead of through drawEntity().
+	 * Draws the freeze item's shockwave over the field, below the HUD.
 	 *
-	 * @param coin
-	 *            Coin to be drawn.
-	 * @param positionX
-	 *            Coordinates for the left side of the coin.
-	 * @param positionY
-	 *            Coordinates for the upper side of the coin.
+	 * @param screen Screen to draw on.
+	 * @param wave   Freeze wave, may be null.
+	 * @param top    Top of the field.
 	 */
-	public void drawCoin(final Coin coin, final int positionX,
-						 final int positionY) {
-		backBufferGraphics.setColor(coin.getColor());
-		backBufferGraphics.fillOval(positionX, positionY, coin.getWidth(),
-				coin.getHeight());
+	public void drawFreezeWave(final Screen screen, final FreezeWave wave,
+			final int top) {
+		if (wave != null)
+			wave.draw(backBufferGraphics, top, screen.getWidth(),
+					screen.getHeight(), System.currentTimeMillis());
 	}
 
 	/** Draws the bonus meteor. AUTHORED BY: VFX TEAM (Effection) */
@@ -638,8 +666,29 @@ public final class DrawManager {
 	 */
 	public void drawCoinBalance(final Screen screen, final int coins,
 								final int positionY) {
+		drawCoinBalance(screen, coins, positionY, null);
+	}
+
+	/**
+	 * Draws the coin balance like {@link #drawCoinBalance(Screen, int, int)},
+	 * plus a "+N" beside it and a short flash of the coin when gold comes
+	 * in.
+	 *
+	 * @param screen
+	 *            Screen to draw on.
+	 * @param coins
+	 *            Coin balance to display.
+	 * @param positionY
+	 *            Baseline Y coordinate of the text.
+	 * @param gain
+	 *            Gold gain effect, or null for none.
+	 */
+	public void drawCoinBalance(final Screen screen, final int coins,
+								final int positionY, final HudGainEffect gain) {
 		final int iconSize = 14;
 		final int iconTextGap = 6;
+		long now = System.currentTimeMillis();
+		double pulse = gain == null ? 0 : gain.pulse(now);
 
 		backBufferGraphics.setFont(fontRegular);
 		String balanceString = Integer.toString(coins);
@@ -647,12 +696,25 @@ public final class DrawManager {
 				+ fontRegularMetrics.stringWidth(balanceString);
 		int startX = (screen.getWidth() - totalWidth) / 2;
 
-		backBufferGraphics.setColor(Color.YELLOW);
-		backBufferGraphics.fillOval(startX, positionY - iconSize + 1,
-				iconSize, iconSize);
-		backBufferGraphics.setColor(Color.WHITE);
+		// The coin swells a little and turns pale for a moment on a gain.
+		int grow = (int) Math.round(3 * pulse);
+		backBufferGraphics.setColor(blend(Color.YELLOW, Color.WHITE, pulse * 0.7));
+		backBufferGraphics.fillOval(startX - grow, positionY - iconSize + 1
+				- grow, iconSize + 2 * grow, iconSize + 2 * grow);
+		backBufferGraphics.setColor(blend(Color.WHITE, Color.YELLOW, pulse));
 		backBufferGraphics.drawString(balanceString, startX + iconSize
 				+ iconTextGap, positionY);
+		if (gain != null)
+			gain.draw(backBufferGraphics, fontRegular, startX + totalWidth + 5,
+					false, positionY, now);
+	}
+
+	/** @return Colour between a and b (amount 0 = a, 1 = b). */
+	private static Color blend(final Color a, final Color b, final double amount) {
+		double p = Math.max(0, Math.min(1, amount));
+		return new Color((int) Math.round(a.getRed() + (b.getRed() - a.getRed()) * p),
+				(int) Math.round(a.getGreen() + (b.getGreen() - a.getGreen()) * p),
+				(int) Math.round(a.getBlue() + (b.getBlue() - a.getBlue()) * p));
 	}
 
 	/**
@@ -809,7 +871,44 @@ public final class DrawManager {
 	 *            Current score.
 	 */
 	public void drawScore(final Screen screen, final int score) {
+		drawScore(screen, score, null);
+	}
+
+	/**
+	 * Draws the score like {@link #drawScore(Screen, int)}, plus a "+N"
+	 * left of the label and a short flash of the value when points come
+	 * in, so gains show at the score instead of where the enemy died.
+	 *
+	 * @param screen
+	 *            Screen to draw on.
+	 * @param score
+	 *            Current score.
+	 * @param gain
+	 *            Score gain effect, or null for none.
+	 */
+	public void drawScore(final Screen screen, final int score,
+			final HudGainEffect gain) {
+		drawScore(screen, score, gain, false);
+	}
+
+	/**
+	 * Draws the score with its gain effect and, while the score boost item
+	 * runs, flames behind it and a flickering fire-coloured value.
+	 *
+	 * @param screen
+	 *            Screen to draw on.
+	 * @param score
+	 *            Current score.
+	 * @param gain
+	 *            Score gain effect, or null for none.
+	 * @param burning
+	 *            True while the score boost is active.
+	 */
+	public void drawScore(final Screen screen, final int score,
+			final HudGainEffect gain, final boolean burning) {
 		int textY = 25;
+		long now = System.currentTimeMillis();
+		double pulse = gain == null ? 0 : gain.pulse(now);
 
 		backBufferGraphics.setFont(fontRegular);
 		String label = "SCORE";
@@ -820,11 +919,32 @@ public final class DrawManager {
 		int scoreX = screen.getWidth() - SCORE_ZONE_MARGIN - scoreWidth;
 		int labelX = scoreX - SCORE_LABEL_GAP - labelWidth;
 
+		int lift = (int) Math.round(2 * pulse);
+		if (burning) {
+			ScoreFire.draw(backBufferGraphics, labelX, scoreX + scoreWidth,
+					textY, now);
+			// A dark outline keeps the text readable over the flames.
+			backBufferGraphics.setColor(new Color(40, 5, 0));
+			for (int dx = -1; dx <= 1; dx++)
+				for (int dy = -1; dy <= 1; dy++)
+					if (dx != 0 || dy != 0) {
+						backBufferGraphics.drawString(label, labelX + dx,
+								textY + dy);
+						backBufferGraphics.drawString(scoreString,
+								scoreX + dx, textY - lift + dy);
+					}
+		}
+
 		backBufferGraphics.setColor(Color.WHITE);
 		backBufferGraphics.drawString(label, labelX, textY);
 
-		backBufferGraphics.setColor(Color.GREEN);
-		backBufferGraphics.drawString(scoreString, scoreX, textY);
+		// The value lights up and lifts a pixel or two for a moment.
+		Color valueColor = burning ? ScoreFire.textColor(now) : Color.GREEN;
+		backBufferGraphics.setColor(blend(valueColor, Color.WHITE, pulse * 0.8));
+		backBufferGraphics.drawString(scoreString, scoreX, textY - lift);
+		if (gain != null)
+			gain.draw(backBufferGraphics, fontRegular, labelX - 6, true,
+					textY, now);
 	}
 
 	/**
@@ -837,22 +957,21 @@ public final class DrawManager {
 	 */
 	/** Horizontal space reserved for the "LIVES" label. */
 	private static final int LIVES_LABEL_WIDTH = 46;
-	/** Horizontal space reserved per life icon. */
-	private static final int LIVES_ICON_SPACING = 35;
+	/** Horizontal space reserved per life heart. */
+	private static final int LIVES_ICON_SPACING = 22;
+	/** Size of a life heart, the same heart the life item uses. */
+	private static final int LIVES_ICON_SIZE = 22;
 
 	public void drawLives(final Screen screen, final int lives) {
 		backBufferGraphics.setFont(fontRegular);
 		backBufferGraphics.setColor(Color.WHITE);
 		backBufferGraphics.drawString("LIVES", 20, 25);
 
-		Ship dummyShip = new Ship(0, 0, Core.getSelectedShipType());
-		// Life icons use the ship look chosen in Customize (A1).
-		shop.ShapeSkin shape = PurchaseManager.getInstance()
-				.getSelectedShape(dummyShip.getType());
-		dummyShip.setShapeSprite(shape == null ? null : shape.getSprite());
+		// Hearts match the life item's icon, so a caught heart reads as +1 here.
 		for (int i = 0; i < lives; i++)
-			drawEntity(dummyShip, 20 + LIVES_LABEL_WIDTH
-					+ LIVES_ICON_SPACING * i, 10);
+			ItemArtwork.drawIcon(backBufferGraphics, ItemAPI.EffectKind.LIFE,
+					24 + LIVES_LABEL_WIDTH + LIVES_ICON_SPACING * i, 9,
+					LIVES_ICON_SIZE);
 	}
 
 	/** Baseline Y of the top-centre level indicator, kept off y=25 so it
@@ -1794,11 +1913,35 @@ public final class DrawManager {
 	 * @param bullet Player bullet.
 	 */
 	public void drawBulletTrail(final Entity bullet) {
-		if (bullet != null)
+		if (bullet == null)
+			return;
+		if (!(bullet instanceof entity.Bullet)) {
 			BulletTrail.draw(backBufferGraphics, bullet.getPositionX(),
-					bullet.getPositionY(), bullet.getWidth(),
-					bullet.getHeight(), bullet instanceof entity.Bullet
-							&& ((entity.Bullet) bullet).getSpeed() > 0);
+					bullet.getPositionY(), bullet.getWidth(), bullet.getHeight());
+			return;
+		}
+		// Drawn as for a bullet flying up, then turned so the trail stays
+		// behind a diagonal, aimed or back shot.
+		Graphics2D g2d = (Graphics2D) backBufferGraphics;
+		AffineTransform upright = g2d.getTransform();
+		g2d.rotate(heading((entity.Bullet) bullet),
+				bullet.getPositionX() + bullet.getWidth() / 2.0,
+				bullet.getPositionY() + bullet.getHeight() / 2.0);
+		BulletTrail.draw(backBufferGraphics, bullet.getPositionX(),
+				bullet.getPositionY(), bullet.getWidth(), bullet.getHeight(),
+				false, ((entity.Bullet) bullet).getPower());
+		g2d.setTransform(upright);
+	}
+
+	/**
+	 * @param bullet Player bullet.
+	 * @return Clockwise turn, in radians, from straight up to where the
+	 *         bullet flies; 0 for a bullet flying straight up.
+	 */
+	private static double heading(final entity.Bullet bullet) {
+		if (bullet.getSpeedX() == 0 && bullet.getSpeed() <= 0)
+			return 0;
+		return Math.atan2(bullet.getSpeedX(), -bullet.getSpeed());
 	}
 
 	/**
@@ -1827,19 +1970,6 @@ public final class DrawManager {
 	}
 
 
-	/**
-	 * Draws the points shown when enemies are destroyed.
-	 * AUTHORED BY: VFX TEAM (Effection)
-	 * Any further inquiries please contact us.
-	 *
-	 * @param screen Screen to draw on.
-	 * @param effect Points effect to draw.
-	 */
-	public void drawPointsEffect(final Screen screen,
-								 final PointsEffect effect) {
-		if (effect != null)
-			effect.draw(backBufferGraphics, screen.getWidth(), fontRegular);
-	}
 
 	/**
 	 * Draws the Warp In effect while the ship beams in.

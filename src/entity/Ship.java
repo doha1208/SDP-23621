@@ -193,6 +193,10 @@ public class Ship extends Entity {
 	private int spreadWideDiagonal = 6;
 	/** Extra enemies each bullet passes through, from the pierce item (Team CS). */
 	private int itemPierceCount;
+	/** Damage per hit from the bullet power item (Team Entities). */
+	private double itemBulletDamage = 1;
+	/** Bullet power stacks as a share of the most, for the bullet tint. */
+	private double itemBulletPower;
 	/** Bullets of the last shot that fly at enemies, without the spread back shot (Team Entities). */
 	private int lastForwardShots;
 
@@ -344,6 +348,8 @@ public class Ship extends Entity {
 				this.type.bulletWidth, this.type.bulletHeight);
 		bullet.setSpeedX(speedX);
 		bullet.setPierce(this.itemPierceCount);
+		bullet.setDamage(this.itemBulletDamage);
+		bullet.setPower(this.itemBulletPower);
 		bullet.setPiercing(this.type.piercing);
 		bullet.setPlayerShot(true);
 		bullets.add(bullet);
@@ -415,6 +421,27 @@ public class Ship extends Entity {
 									final int pierceCount) {
 		this.itemSpreadCount = Math.max(0, spreadCount);
 		this.itemPierceCount = Math.max(0, pierceCount);
+	}
+
+	/**
+	 * Sets the damage of the next shots (Team Entities - bullet power).
+	 *
+	 * @param damage
+	 *            Damage per hit, 1 without the item.
+	 */
+	public final void setBulletDamage(final double damage) {
+		this.itemBulletDamage = Math.max(1, damage);
+	}
+
+	/**
+	 * Sets how far bullet power has gone, so the next shots are drawn
+	 * bluer (Team Entities).
+	 *
+	 * @param power
+	 *            Stacks as a share of the most, 0 to 1.
+	 */
+	public final void setBulletPower(final double power) {
+		this.itemBulletPower = Math.max(0, Math.min(1, power));
 	}
 
 	/**

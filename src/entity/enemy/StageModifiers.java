@@ -49,7 +49,8 @@ public final class StageModifiers {
 	 */
 	public EnemyStats apply(final EnemyStats stats) {
 		return new EnemyStats(
-				Math.max(1, (int) Math.round(stats.health * this.health)),
+				stats.fixedHealth ? stats.health
+						: Math.max(1, (int) Math.round(stats.health * this.health)),
 				(int) Math.round(stats.points * this.points),
 				stats.speed * this.speed,
 				stats.formationSize,
@@ -57,7 +58,9 @@ public final class StageModifiers {
 				stats.bulletSpeed * this.bulletSpeed,
 				stats.pixelSize,
 				stats.spreadDegrees,
-				stats.threat);
+				stats.threat,
+				stats.fireJitter,
+				stats.fixedHealth);
 	}
 
 	/** @return Movement speed multiplier. */

@@ -38,8 +38,8 @@ public final class BossBalance {
 
 	static {
 		Map<String, Double> d = new LinkedHashMap<String, Double>();
-		d.put("fortress.sideCoreHealth", 40.0);
-		d.put("fortress.centerCoreHealth", 60.0);
+		d.put("fortress.sideCoreHealth", 50.0);
+		d.put("fortress.centerCoreHealth", 75.0);
 		d.put("fortress.defeatPoints", 1000.0);
 		d.put("fortress.sway", 6.0);
 		d.put("fortress.restTime", 1.2);
@@ -63,7 +63,7 @@ public final class BossBalance {
 		d.put("fortress.sweep.crossfireGap", 0.35);
 		d.put("fortress.sweep.crossfireSpeed", 3.0);
 		d.put("fortress.sweep.stunTime", 2.0);
-		d.put("raider.health", 110.0);
+		d.put("raider.health", 140.0);
 		d.put("raider.defeatPoints", 1500.0);
 		d.put("raider.speed", 1.6);
 		d.put("raider.patrol.time", 4.0);
@@ -76,11 +76,11 @@ public final class BossBalance {
 		d.put("raider.charge.warning", 1.0);
 		d.put("raider.charge.speed", 9.0);
 		d.put("raider.charge.returnSpeed", 3.0);
-		d.put("raider.charge.fireGap", 0.1);
+		d.put("raider.charge.fireGap", 0.15);
 		d.put("raider.charge.bulletSpeed", 3.0);
 		d.put("raider.drones.time", 3.0);
 		d.put("raider.drones.spawnGap", 0.35);
-		d.put("raider.drones.speed", 2.6);
+		d.put("raider.drones.speed", 2.0);
 		d.put("raider.drones.turnDegrees", 4.0);
 		d.put("raider.drones.chaseTime", 2.5);
 		d.put("raider.drones.health", 1.0);

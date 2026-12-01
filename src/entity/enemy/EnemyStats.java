@@ -25,6 +25,14 @@ public final class EnemyStats {
 	public final double spreadDegrees;
 	/** How much one enemy of this type weighs on the level's pressure. */
 	public final double threat;
+	/**
+	 * How irregular the shots are, 0 to 1: each wait is fireInterval
+	 * times a random factor between 1 - fireJitter and 1 + fireJitter.
+	 * 0 fires like clockwork.
+	 */
+	public final double fireJitter;
+	/** True when stage health multipliers leave its health alone. */
+	public final boolean fixedHealth;
 
 	/**
 	 * @param health        Hits needed to destroy the enemy.
@@ -41,6 +49,23 @@ public final class EnemyStats {
 			final int formationSize, final int fireInterval,
 			final double bulletSpeed, final int pixelSize,
 			final double spreadDegrees, final double threat) {
+		this(health, points, speed, formationSize, fireInterval, bulletSpeed,
+				pixelSize, spreadDegrees, threat, 0, false);
+	}
+
+	/**
+	 * As the other constructor, plus irregular fire and fixed health.
+	 *
+	 * @param fireJitter  Shot timing spread, 0 to 1.
+	 * @param fixedHealth True to ignore stage health multipliers.
+	 */
+	public EnemyStats(final int health, final int points, final double speed,
+			final int formationSize, final int fireInterval,
+			final double bulletSpeed, final int pixelSize,
+			final double spreadDegrees, final double threat,
+			final double fireJitter, final boolean fixedHealth) {
+		this.fireJitter = Math.max(0, Math.min(1, fireJitter));
+		this.fixedHealth = fixedHealth;
 		this.health = health;
 		this.points = points;
 		this.speed = speed;

@@ -2,10 +2,12 @@ package entity.enemy;
 
 import java.awt.Color;
 import java.util.List;
+import java.util.concurrent.ThreadLocalRandom;
 
 import engine.DrawManager.SpriteType;
 import engine.soundEngine.Sound;
 import engine.soundEngine.SoundManager;
+import entity.Damage;
 import entity.Entity;
 
 /**
@@ -28,6 +30,8 @@ public class Enemy extends Entity {
 	private static final int EXPLOSION_COLUMNS = 13;
 	/** Explosion sprite height in sprite pixels. */
 	private static final int EXPLOSION_ROWS = 7;
+	/** Hit flash colour for enemies that are white already. */
+	private static final Color HIT_FLASH_ON_WHITE = Color.BLACK;
 	/** Frames the enemy flashes white after a hit it survives. */
 	private static final int HIT_FLASH_FRAMES = 6;
 	/** Frames before the same enemy can ram the player again. */
@@ -59,7 +63,7 @@ public class Enemy extends Entity {
 	/** Direction of travel, unit vector y. */
 	private double headingY = 1;
 	/** Hits left. */
-	private int health;
+	private double health;
 	/** True once destroyed (exploding or gone). */
 	private boolean destroyed;
 	/** Frames since destruction. */
@@ -147,9 +151,21 @@ public class Enemy extends Entity {
 			this.fireTimer = VOLLEY_GAP_FRAMES;
 		} else {
 			this.volleyShots = 0;
-			this.fireTimer = this.stats.fireInterval;
+			this.fireTimer = nextFireWait();
 		}
 		return true;
+	}
+
+	/**
+	 * @return Frames until the next shot: fireInterval, spread randomly by
+	 *         fireJitter so irregular shooters cannot be timed.
+	 */
+	private int nextFireWait() {
+		double jitter = this.stats.fireJitter;
+		if (jitter <= 0)
+			return this.stats.fireInterval;
+		double factor = 1 + jitter * (ThreadLocalRandom.current().nextDouble() * 2 - 1);
+		return Math.max(1, (int) Math.round(this.stats.fireInterval * factor));
 	}
 
 	/** Advances flash, ram and explosion timers; runs every frame. */
@@ -166,13 +182,13 @@ public class Enemy extends Entity {
 	 * Applies damage. The caller handles rewards and calls {@link #destroy()}
 	 * on a lethal hit.
 	 *
-	 * @param damage Hits to take.
+	 * @param damage Hits to take; may be fractional (bullet power).
 	 * @return True if this hit was lethal.
 	 */
-	public final boolean takeDamage(final int damage) {
+	public final boolean takeDamage(final double damage) {
 		if (damage <= 0 || this.destroyed || this.health == 0)
 			return false;
-		this.health = Math.max(0, this.health - damage);
+		this.health = Damage.apply(this.health, damage);
 		if (this.health > 0)
 			this.hitFlashFrames = HIT_FLASH_FRAMES;
 		return this.health == 0;
@@ -233,9 +249,21 @@ public class Enemy extends Entity {
 		return this.destroyed;
 	}
 
-	/** @return Colour to draw with this frame: white while flashing. */
+	/**
+	 * @return Colour to draw with this frame: white while flashing, or black
+	 *         for an enemy that is already white so the hit still shows.
+	 */
 	public final Color getDrawColor() {
-		return this.hitFlashFrames > 0 ? Color.WHITE : getColor();
+		Color color = getColor();
+		if (this.hitFlashFrames <= 0)
+			return color;
+		return isNearWhite(color) ? HIT_FLASH_ON_WHITE : Color.WHITE;
+	}
+
+	/** @return True when a white flash would not stand out on this colour. */
+	private static boolean isNearWhite(final Color color) {
+		return Math.min(color.getRed(), Math.min(color.getGreen(),
+				color.getBlue())) >= 200;
 	}
 
 	/** @return Left edge to draw the current sprite at. */
@@ -274,9 +302,9 @@ public class Enemy extends Entity {
 		return this.stats.points;
 	}
 
-	/** @return Hits left. */
+	/** @return Hits left, rounded up to whole hits. */
 	public final int getHealth() {
-		return this.health;
+		return Damage.whole(this.health);
 	}
 
 	/** @return Size of one sprite pixel on screen. */

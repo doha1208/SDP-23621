@@ -13,15 +13,19 @@ public final class ItemArtwork {
     private static final Map<EffectKind, String[]> MASKS = new EnumMap<>(EffectKind.class);
     static {
         mask(EffectKind.LIFE, ".##...##.", "####.####", "#########", "#########", ".#######.", "..#####..", "...###...", "....#....", ".........");
-        mask(EffectKind.SHIELD, ".#######.", "#########", "##.....##", "##.....##", "##..#..##", ".##.#.##.", "..#####..", "...###...", "....#....");
+        // Shield: a heater shield, lit from the left.
+        mask(EffectKind.SHIELD, "#########", "#++++---#", "#++++---#", "#++++---#", ".#+++--#.", ".#+++--#.", "..#++-#..", "...#+#...", "....#....");
         mask(EffectKind.SPREAD, "#...#...#", ".#..#..#.", "..#.#.#..", "...###...", "....#....", "....#....", "...###...", "...###...", ".........");
-        mask(EffectKind.FREEZE, "#...#...#", ".#..#..#.", "..#.#.#..", "...###...", "#########", "...###...", "..#.#.#..", ".#..#..#.", "#...#...#");
-        mask(EffectKind.BOOST, "....#....", "...##....", "..###.#..", "..#####..", ".#######.", ".##...##.", ".##.#.##.", "..##.##..", "...###...");
+        // Freeze: a six-armed snowflake with forked tips.
+        mask(EffectKind.FREEZE, "...#.#...", "....#....", "#.#.#.#.#", ".#.###.#.", "..##+##..", ".#.###.#.", "#.#.#.#.#", "....#....", "...#.#...");
+        // Boost: a lightning bolt.
+        mask(EffectKind.BOOST, ".....+##.", "....+##..", "...+##...", "..+#####.", ".+#####..", "....+##..", "...+##...", "..+#.....", ".+.......");
         mask(EffectKind.SCORE_BOOST, "....#....", "...###...", ".#######.", "..#####..", "...###...", "..##.##..", ".##...##.", ".........", "..#####..");
         mask(EffectKind.EXTRA_SLOTS, ".........", ".###.###.", ".#.#.#.#.", ".###.###.", ".........", "...###...", "....#....", "...###...", ".........");
         mask(EffectKind.MAGNET, ".##...##.", ".##...##.", ".##...##.", ".##...##.", ".##...##.", ".###.###.", "..#####..", "...###...", ".........");
         mask(EffectKind.MAX_LIFE, ".##...##.", "####.####", "#########", ".#######.", "..#####..", "...###...", "....#....", ".......#.", "......###");
-        mask(EffectKind.BULLET_POWER, "....#....", "...###...", "..#####..", "#.#####.#", "#.#####.#", "..#####..", "..#####..", ".#..#..#.", "#...#...#");
+        // Bullet power: a real cartridge, copper head over a brass case.
+        mask(EffectKind.BULLET_POWER, "....#....", "...###...", "..##+##..", "..##+##..", "..-----..", "..yyyyy..", "..yyyyy..", "..yyyyy..", ".YYYYYYY.");
         mask(EffectKind.LONG_LASTING,".#######.", "..#...#..", "...#.#...", "....#....", "....#....", "...#.#...", "..#####..", ".#######.", ".........");
     }
 
@@ -31,31 +35,54 @@ public final class ItemArtwork {
         MASKS.put(kind, rows);
     }
 
-    /** An opaque dark tile and a distinct silhouette, still readable without colour. */
+    /**
+     * Just the item's silhouette, no tile: '#' is the item colour, '+' a lighter and '-' a darker shade,
+     * 'y'/'Y' brass and dark brass for the bullet case.
+     * A thin dark outline keeps it readable over stars and sprites.
+     */
     public static void drawIcon(Graphics target, EffectKind kind, int x, int y, int size) {
         if (size < 11) return;
         Graphics g = target.create();
         try {
             g.clipRect(x, y, size, size);
             Color color = ItemSystem.colorOf(kind);
-            g.setColor(new Color(10, 18, 29));
-            g.fillRect(x, y, size, size);
-            g.setColor(color.darker());
-            g.drawRect(x, y, size - 1, size - 1);
-            int pixel = Math.max(1, (size - 2) / 9);
+            int pixel = Math.max(1, size / 11);
             int left = x + (size - 9 * pixel) / 2;
             int top = y + (size - 9 * pixel) / 2;
             String[] rows = MASKS.get(kind);
-            g.setColor(color);
-            for (int row = 0; row < rows.length; row++)
-                for (int col = 0; col < rows[row].length(); col++)
-                    if (rows[row].charAt(col) == '#')
+            g.setColor(OUTLINE);
+            for (int row = -1; row <= rows.length; row++)
+                for (int col = -1; col <= 9; col++)
+                    if (!filled(rows, row, col) && (filled(rows, row - 1, col) || filled(rows, row + 1, col)
+                            || filled(rows, row, col - 1) || filled(rows, row, col + 1)))
                         g.fillRect(left + col * pixel, top + row * pixel, pixel, pixel);
-            g.setColor(new Color(238, 248, 255));
-            g.fillRect(x + 2, y + 2, 1, 1);
+            Color light = mix(color, Color.WHITE, 0.45);
+            Color dark = mix(color, Color.BLACK, 0.35);
+            for (int row = 0; row < rows.length; row++)
+                for (int col = 0; col < rows[row].length(); col++) {
+                    char c = rows[row].charAt(col);
+                    if (c == '.') continue;
+                    g.setColor(c == '+' ? light : c == '-' ? dark : c == 'y' ? BRASS : c == 'Y' ? BRASS_DARK : color);
+                    g.fillRect(left + col * pixel, top + row * pixel, pixel, pixel);
+                }
         } finally {
             g.dispose();
         }
+    }
+
+    private static final Color OUTLINE = new Color(10, 18, 29);
+    private static final Color BRASS = new Color(255, 228, 115);
+    private static final Color BRASS_DARK = new Color(215, 170, 65);
+
+    private static boolean filled(String[] rows, int row, int col) {
+        return row >= 0 && row < rows.length && col >= 0 && col < rows[row].length()
+            && rows[row].charAt(col) != '.';
+    }
+
+    private static Color mix(Color a, Color b, double amount) {
+        return new Color((int) Math.round(a.getRed() + (b.getRed() - a.getRed()) * amount),
+            (int) Math.round(a.getGreen() + (b.getGreen() - a.getGreen()) * amount),
+            (int) Math.round(a.getBlue() + (b.getBlue() - a.getBlue()) * amount));
     }
 
     /** Keeps all inventory and effect indicators inside the existing y=43..59 HUD strip. */

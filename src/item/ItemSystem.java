@@ -287,7 +287,12 @@ public final class ItemSystem {
 
     private void update(Entity ship, boolean shipAvailable, boolean gather) {
         // Spread/pierce reach the ship here, so the shared GameScreen needs no extra call.
-        if (ship instanceof Ship) ((Ship) ship).setWeaponMods(spreadCount(), pierceCount());
+        if (ship instanceof Ship) {
+            ((Ship) ship).setWeaponMods(spreadCount(), pierceCount());
+            EffectView power = running(EffectKind.BULLET_POWER);
+            ((Ship) ship).setBulletDamage(bulletDamage(power));
+            ((Ship) ship).setBulletPower(bulletPowerShare(power));
+        }
         if (!isLevelActive()) return;
         long now = System.nanoTime(), delta = 0;
         if (lastUpdateNanos < 0) lastUpdateNanos = now;
@@ -308,6 +313,12 @@ public final class ItemSystem {
         api.onEnemyDefeated(special ? DropSource.SPECIAL_ENEMY : DropSource.REGULAR_ENEMY,
             enemy.getPositionX() + enemy.getWidth() / 2.0,
             enemy.getPositionY() + enemy.getHeight() / 2.0);
+    }
+
+    /** Drops one item at a point, as a special enemy would. Used for timed drops in boss fights. */
+    public void dropAt(double x, double y) {
+        if (!isLevelActive()) return;
+        api.onEnemyDefeated(DropSource.SPECIAL_ENEMY, x, y);
     }
 
     /** Called when the player is hit, before taking a life. true means the shield blocked it, so no damage. */
@@ -356,11 +367,39 @@ public final class ItemSystem {
     /** Extra whole points to add to an earned score. */
     public int scoreBonus(int basePoints) { return api.getModifiers().scoreBonus(basePoints); }
 
+    /** Base points for catching an item (pickup.score), before the score boost. */
+    public int pickupScore() { return balance.pickupScore; }
+
     /** Earned base points with the active score boost applied once. */
     public int scoreFor(int basePoints) { return basePoints + scoreBonus(basePoints); }
 
     /** Item bullet speed bonus: extra pixels per frame, added on top of the base bullet speed. */
     public double bulletSpeedBonus() { return api.getModifiers().bulletSpeedBonus; }
+
+    /** Damage of one player bullet hit: 1 plus bulletPower.damagePerStack for each bullet power stack. */
+    public double bulletDamage() { return bulletDamage(running(EffectKind.BULLET_POWER)); }
+
+    private double bulletDamage(EffectView power) {
+        return power == null || power.stacks == null ? 1
+            : 1 + balance.bulletPowerDamagePerStack * power.stacks;
+    }
+
+    /** Bullet power stacks as a share of its max stacks, 0 to 1; the bullets turn bluer with it. */
+    public double bulletPowerShare() { return bulletPowerShare(running(EffectKind.BULLET_POWER)); }
+
+    private static double bulletPowerShare(EffectView power) {
+        if (power == null || power.stacks == null || power.item.maxStacks == null
+                || power.item.maxStacks <= 0) return 0;
+        return Math.min(1, (double) power.stacks / power.item.maxStacks);
+    }
+
+    /** The running effect of a kind, or null when none runs or no level is active. */
+    private EffectView running(EffectKind kind) {
+        if (!isLevelActive()) return null;
+        for (EffectView effect : api.getView().effects)
+            if (effect.item.effectKind == kind) return effect;
+        return null;
+    }
 
     /** Extra bullet lanes per shot from spread stacks. */
     public int spreadCount() { return api.getModifiers().spreadCount; }
@@ -375,16 +414,14 @@ public final class ItemSystem {
         return null;
     }
 
+    /** True while the score boost item is running. */
+    public boolean scoreBoostActive() { return running(EffectKind.SCORE_BOOST) != null; }
+
     /** true means enemies must not move (freeze). */
     public boolean enemiesFrozen() { return api.getModifiers().enemyMovementBlocked; }
 
     /** The running shield effect, or null when the ship has no shield. */
-    public EffectView shield() {
-        if (!isLevelActive()) return null;
-        for (EffectView effect : api.getView().effects)
-            if (effect.item.effectKind == EffectKind.SHIELD) return effect;
-        return null;
-    }
+    public EffectView shield() { return running(EffectKind.SHIELD); }
 
     /** Pixel icons use the same visual language as the inventory and active effects. */
     public void drawDrops(Graphics graphics) {
@@ -569,10 +606,10 @@ public final class ItemSystem {
     public static Color colorOf(EffectKind kind) {
         switch (kind) {
             case LIFE: return Color.RED;
-            case SHIELD: return Color.CYAN;
+            case SHIELD: return new Color(150, 150, 255);
             case SPREAD: return new Color(0, 160, 255);
-            case BULLET_POWER: return new Color(255, 120, 60);
-            case FREEZE: return new Color(150, 150, 255);
+            case BULLET_POWER: return new Color(255, 155, 75);
+            case FREEZE: return Color.CYAN;
             case BOOST: return new Color(100, 255, 100);
             case SCORE_BOOST: return new Color(255, 100, 200);
             default: return Color.WHITE;

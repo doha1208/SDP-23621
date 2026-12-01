@@ -206,11 +206,9 @@ public final class TutorialScreen extends Screen {
         noticeFrames = 120;
     }
 
+    /** Bullets count by their drawn shape, as in the game (Team Entities). */
     private static boolean overlaps(final Entity a, final Entity b) {
-        return a.getPositionX() < b.getPositionX() + b.getWidth()
-                && a.getPositionX() + a.getWidth() > b.getPositionX()
-                && a.getPositionY() < b.getPositionY() + b.getHeight()
-                && a.getPositionY() + a.getHeight() > b.getPositionY();
+        return entity.Hit.touches(a, b);
     }
 
     private void draw() {

@@ -20,6 +20,8 @@ import engine.ControlKeys;
 import engine.Cooldown;
 import engine.Core;
 import engine.DrawManager;
+import engine.FreezeWave;
+import engine.HudGainEffect;
 import engine.ShipConfig;
 import engine.CurrencyManager;
 import engine.GameSettings;
@@ -32,13 +34,12 @@ import engine.GlitchEffect;
 import engine.PurchaseManager;
 import engine.MeteorManager;
 import engine.ScreenShake;
-import engine.PointsEffect;
 import engine.PlayerSounds;
 import engine.soundEngine.ItemSounds;
 import entity.Bullet;
+import entity.Damage;
+import entity.Hit;
 import entity.BulletPool;
-import entity.Coin;
-import entity.CoinPool;
 import entity.Entity;
 import entity.boss.BossFight;
 import entity.boss.BossHit;
@@ -121,10 +122,6 @@ public class GameScreen extends Screen {
 	private static final int LOW_HEALTH_EFFECT_DURATION = 5000;
 	/** Coins awarded when a regular enemy's drop chance succeeds. */
 	private static final int COIN_VALUE = 1;
-	/** Delay before the extra score boost popup follows the normal one (ms, Team CS). */
-	private static final int SCORE_BOOST_POPUP_DELAY = 250;
-	/** The extra score boost popup starts this much lower, so the two can be told apart (px, Team CS). */
-	private static final int SCORE_BOOST_POPUP_OFFSET_Y = 14;
 	/** Minimum time between two pause-key toggles, to debounce the key. */
 	private static final int PAUSE_KEY_DEBOUNCE = 200;
 	/** Minimum time between two pause-menu cursor moves. */
@@ -220,8 +217,10 @@ public class GameScreen extends Screen {
 	private long achievementPopupStartedAt;
 	/** Set of all bullets fired by on screen ships. */
 	private Set<Bullet> bullets;
-	/** Set of coins currently dropped and falling on screen. */
-	private Set<Coin> coins;
+	/** Icy shockwave across the field when the freeze item is taken. */
+	private final FreezeWave freezeWave = new FreezeWave();
+	/** "+N" beside the gold counter when gold comes in. */
+	private final HudGainEffect goldGain = new HudGainEffect(Color.YELLOW);
 	/** Coins picked up since this level (or its last restart) began. They
 	 * are already banked in CurrencyManager, so a restart has to take them
 	 * back, or restarting would be a free coin farm. */
@@ -277,8 +276,8 @@ public class GameScreen extends Screen {
 	private boolean cometTrailOn;
 	/** Bonus meteor and its diamonds. AUTHORED BY: VFX TEAM (Effection) */
 	private MeteorManager meteors;
-	/** Points shown when enemies are destroyed. AUTHORED BY: VFX TEAM (Effection) */
-	private PointsEffect pointsEffect;
+	/** "+N" beside the score when points come in, score boost included. */
+	private final HudGainEffect scoreGain = new HudGainEffect(new Color(190, 255, 190));
 	/** Ghost Trail ship effect, null if not bought or switched off. AUTHORED BY: VFX TEAM (Effection) */
 	private engine.GhostTrail ghostTrail;
 	/** Diamonds earned this run but not yet cashed out; lost on death,
@@ -286,8 +285,6 @@ public class GameScreen extends Screen {
 	private int pendingDiamonds;
 	/** Levels cleared alive during the current run. */
 	private int levelsCompletedRun;
-	/** Score boost popups waiting to be shown (Team CS): {due time, x, y, points, bonus ship 1/0}. */
-	private List<long[]> scoreBoostPopups;
 	/** Item system of this run (Team CS). Kept across levels by ItemSystem. */
 	private ItemSystem items;
 	/** Item slot keys (Z, X, C, ...) held last frame, so holding a key uses it once. */
@@ -334,6 +331,12 @@ public class GameScreen extends Screen {
 
 	/** Boss of stages 5 and 10 (Team Entities boss overhaul); null on normal stages. */
 	private BossFight boss;
+	/** Shortest wait between two timed item drops in a boss fight, seconds. */
+	private static final double BOSS_ITEM_MIN_SECONDS = 8;
+	/** Longest wait between two timed item drops in a boss fight, seconds. */
+	private static final double BOSS_ITEM_MAX_SECONDS = 14;
+	/** Frames until the next timed item drop in a boss fight. */
+	private int bossItemFrames = -1;
 	/** Default menu flow; the original constructor remains for stage diagnostics. */
 	private final boolean timedRunMode;
 	private TimedRun timedRun;
@@ -456,8 +459,6 @@ public class GameScreen extends Screen {
 		this.glitch = new GlitchEffect();
 		this.screenShake = new ScreenShake();
 		this.meteors = new MeteorManager(this.level, this.width, this.height,SEPARATION_LINE_HEIGHT);
-		this.pointsEffect = new PointsEffect(SEPARATION_LINE_HEIGHT);
-		this.scoreBoostPopups = new ArrayList<long[]>(); // Item System (Team CS)
 		// Warp In effect, null if not bought or switched off. AUTHORED BY: VFX TEAM (Effection) */
 		if (PurchaseManager.getInstance().isEffectOn("warp_in")) {
 			this.warpIn = new engine.WarpIn();
@@ -465,7 +466,6 @@ public class GameScreen extends Screen {
 		}
 		if (PurchaseManager.getInstance().isEffectOn("ghost_trail"))		// Ghost Trail, on unless switched off in Customize. AUTHORED BY: VFX TEAM (Effection)
 			this.ghostTrail = new engine.GhostTrail();
-		this.coins = new HashSet<Coin>();
 		this.coinsCollectedThisLevel = 0;
 		this.achievementPopupQueue = new LinkedList<Achievement>();
 		this.coinDropManager = new CoinDropManager();
@@ -480,7 +480,7 @@ public class GameScreen extends Screen {
 				new ItemSystem.GameHooks() {
 					public int getLives() { return lives; }
 					public void addLife() { lives++; }
-					public void addScore(final int points) { score += points; }
+					public void addScore(final int points) { score += points; scoreGain.add(points); }
 				});
 
 		// Special input delay / countdown.
@@ -606,10 +606,11 @@ public class GameScreen extends Screen {
 
 			this.ship.update();
 			updateDashEffect(); // Team CS
-			if (this.boss != null)
+			if (this.boss != null) {
 				this.boss.update(this.enemyManager, playerCenterX(),
 						playerCenterY(), this.items.enemiesFrozen());
-			else {
+				updateBossItemDrops();
+			} else {
 				this.levelDirector.update(this.enemyManager, playerCenterX(),
 						playerCenterY());
 				// Upgrade catch-up (Team Entities); none in the timed run.
@@ -633,12 +634,10 @@ public class GameScreen extends Screen {
 		else
 			this.items.pauseClock();
 		manageCollisions();
-		showScoreBoostPopups(); // Item System (Team CS)
 		cleanBullets();
 		this.enemyManager.updateEffects();
 		updateParticles(); // AUTHORED BY: VFX TEAM (Effection)
 		this.lightningChain.update();
-		updateCoins();
 		this.pendingDiamonds += this.meteors.update(this.ship,
 				!this.levelFinished && this.lives > 0 && this.inputDelay.checkFinished());
 		handleItemEvents();
@@ -670,14 +669,12 @@ public class GameScreen extends Screen {
 				this.boss.stop();
 
 			// Level cleared alive: level N is worth N diamonds, kept pending
-			// until cashed out (see engine.DiamondManager), and coins still
-			// falling are collected so the last kills' drops aren't lost.
+			// until cashed out (see engine.DiamondManager).
 			if (isCleared && this.lives > 0) {
 				this.levelsCompletedRun++; // Sharpshooter tiers (Mantis)
 				SoundManager.getInstance().stopBgm();
 				SoundManager.getInstance().playSfx(Sound.VICTORY);
 				this.pendingDiamonds += this.level;
-				collectRemainingCoins();
 				this.pendingDiamonds += this.meteors.collectRemaining(); // VFX TEAM (Effection): collects remaining diamonds from the meteor and adds them to pending
 				// A timed clear counts as a campaign win for the existing achievements.
 				int achievementLevel = this.timedRunMode ? Core.getNumLevels() : this.level;
@@ -967,6 +964,9 @@ public class GameScreen extends Screen {
 		this.pendingDiamonds = this.initialPendingDiamonds;
 		this.levelsCompletedRun = this.initialLevelsCompletedRun;
 		refundCoinsCollectedThisLevel();
+		this.scoreGain.clear();
+		this.freezeWave.clear();
+		this.bossItemFrames = -1;
 		this.tookDamage = false; // a restarted level can still be flawless
 		this.levelFinished = false;
 		initialize();
@@ -993,7 +993,7 @@ public class GameScreen extends Screen {
 			drawManager.setWorldOffset(this.screenShake.getOffsetX(),
 					this.screenShake.getOffsetY());
 
-			// Ship, enemies, bullets and falling coins are hidden while
+			// Ship, enemies and bullets are hidden while
 			// paused, so the pause menu isn't cluttered by the frozen
 			// battlefield behind it - only the top HUD stays visible.
 			// Warp In draws the ship itself while it beams in. AUTHORED BY: VFX TEAM (Effection)
@@ -1045,25 +1045,22 @@ public class GameScreen extends Screen {
 			// Damage dim (under HUD, so score/lives stay bright). AUTHORED BY: VFX TEAM (Effection)
 			drawManager.drawDamageDim(this, this.damageDim);
 
-			// Coins are part of the game world, so they shake too.
+			// The meteor is part of the game world, so it shakes too.
 			drawManager.setWorldOffset(this.screenShake.getOffsetX(),
 					this.screenShake.getOffsetY());
-			for (Coin coin : this.coins)
-				drawManager.drawCoin(coin, coin.getPositionX(),
-						coin.getPositionY());
 			this.meteors.draw(drawManager); // VFX TEAM (Effection): draws the meteor and its diamonds
 			// HUD must stay still: remove shake offset.
 			drawManager.setWorldOffset(0, 0);
+			drawManager.drawFreezeWave(this, this.freezeWave,
+					SEPARATION_LINE_HEIGHT);
 		}
-
-		// Points popups (above the dim, under the HUD). AUTHORED BY: VFX TEAM (Effection)
-		drawManager.drawPointsEffect(this, this.pointsEffect);
 
 		// Interface. A solid band behind the score bar, down to where the
 		// item bar starts (y=42), so enemies entering from the top and the
 		// stars do not show through it (Team Entities).
 		drawManager.fillBox(0, 0, this.width, HUD_BAND_HEIGHT, Color.BLACK);
-		drawManager.drawScore(this, this.score);
+		drawManager.drawScore(this, this.score, this.scoreGain,
+				this.items.scoreBoostActive());
 		drawManager.drawLives(this, this.lives);
 		if (this.timedRun != null)
 			drawManager.drawRunProgress(this, this.timedRun.label());
@@ -1074,7 +1071,7 @@ public class GameScreen extends Screen {
 		// y=25 it climbs into the level text above it. Dropping it to its
 		// own row below clears both.
 		drawManager.drawCoinBalance(this, CurrencyManager.getInstance()
-				.getCoins(), 36);
+				.getCoins(), 36, this.goldGain);
 		drawManager.drawDiamonds(this, engine.DiamondManager.getInstance()
 				.getDiamonds());
 		drawManager.drawHorizontalLine(this, SEPARATION_LINE_HEIGHT - 1);
@@ -1200,13 +1197,15 @@ public class GameScreen extends Screen {
 								&& bullet.registerHit(enemy)) { // Pierce item (Team CS)
 							recyclable.add(bullet);
 							// Surviving hits consume the bullet without awarding kill rewards.
-							if (!enemy.takeDamage(1)) {
+							if (!enemy.takeDamage(Damage.of(bullet))) {
 								SoundManager.getInstance().playSfx(Sound.ENEMY_HIT);
 								if (piercing)
 									continue;
 								break;
 							}
-							this.score += this.items.scoreFor(enemy.getPointValue());
+							int points = this.items.scoreFor(enemy.getPointValue());
+							this.score += points;
+							this.scoreGain.add(points);
 							this.shipsDestroyed++;
 							spawnSparkles(enemy);
 							enemy.destroy();
@@ -1217,12 +1216,7 @@ public class GameScreen extends Screen {
 										aliveEnemyCenters());
 							// Light shake: kills come often now (Team Entities).
 							this.screenShake.trigger(KILL_SHAKE_SHARE);
-							this.pointsEffect.spawn(
-									enemy.getPositionX() + enemy.getWidth() / 2,
-									enemy.getPositionY() + enemy.getHeight() / 2,
-									enemy.getPointValue());
-							queueScoreBoostPopup(enemy, enemy.getPointValue(), false); // Item System (Team CS)
-							maybeDropCoin(enemy);
+							maybeGainCoins(enemy);
 							this.items.onEnemyDefeated(enemy, false);
 							showUnlockedAchievement(Core.getAchievementManager()
 									.recordEnemyDefeated());
@@ -1243,6 +1237,31 @@ public class GameScreen extends Screen {
 	}
 
 	/**
+	 * Boss fights have no waves to drop items, so one drops in under the
+	 * HUD at a random spot every 8 to 14 seconds while the boss is alive.
+	 */
+	private void updateBossItemDrops() {
+		if (this.boss.isDefeated() || this.boss.isFinished()) {
+			this.bossItemFrames = -1;
+			return;
+		}
+		if (this.bossItemFrames < 0)
+			this.bossItemFrames = nextBossItemFrames();
+		if (--this.bossItemFrames > 0)
+			return;
+		double x = 30 + Math.random() * (this.width - 60);
+		this.items.dropAt(x, SEPARATION_LINE_HEIGHT + 40);
+		this.bossItemFrames = nextBossItemFrames();
+	}
+
+	/** @return Random wait until the next boss-fight item drop, in frames. */
+	private int nextBossItemFrames() {
+		double seconds = BOSS_ITEM_MIN_SECONDS + Math.random()
+				* (BOSS_ITEM_MAX_SECONDS - BOSS_ITEM_MIN_SECONDS);
+		return (int) Math.round(seconds * this.fps);
+	}
+
+	/**
 	 * A player bullet against the boss (Team Entities boss overhaul). Boss
 	 * parts give no score and do not count as enemy kills; only the defeat
 	 * (and raider drones) score, and only the defeat counts as a kill.
@@ -1260,8 +1279,9 @@ public class GameScreen extends Screen {
 			return true;
 		}
 		if (hit.points > 0) {
-			this.score += this.items.scoreFor(hit.points);
-			this.pointsEffect.spawn((int) hit.x, (int) hit.y, hit.points);
+			int points = this.items.scoreFor(hit.points);
+			this.score += points;
+			this.scoreGain.add(points);
 		}
 		this.screenShake.trigger();
 		SoundManager.getInstance().playSfx(Sound.ENEMY_EXPLOSION);
@@ -1360,62 +1380,37 @@ public class GameScreen extends Screen {
 	}
 
 	/**
-	 * Rolls the coin-drop chance for a just-destroyed regular enemy and, if
-	 * it succeeds, drops a coin at its position. A coin does not drop on
-	 * every kill on purpose: see {@link CoinDropManager} for why.
+	 * Rolls the gold chance for a just-destroyed regular enemy and, if it
+	 * succeeds, adds the gold straight to the balance; nothing drops to be
+	 * picked up. Gold does not come on every kill on purpose: see
+	 * {@link CoinDropManager} for why.
 	 *
 	 * @param destroyedEnemy
 	 *            Enemy ship that was just destroyed.
 	 */
-	private void maybeDropCoin(final Entity destroyedEnemy) {
+	private void maybeGainCoins(final Entity destroyedEnemy) {
 		if (this.coinDropManager.rollForDrop())
-			dropCoin(destroyedEnemy, COIN_VALUE);
+			gainCoins(COIN_VALUE);
 	}
 
 	/**
-	 * Drops a coin worth the given value from the center of a destroyed
-	 * enemy. Used directly for the special ship, which always pays out.
+	 * Banks gold at once and shows "+N" beside the gold counter.
 	 *
-	 * @param destroyedEnemy
-	 *            Enemy ship that was just destroyed.
 	 * @param value
-	 *            Coins awarded when the coin is collected.
+	 *            Gold earned.
 	 */
-	private void dropCoin(final Entity destroyedEnemy, final int value) {
-		this.coins.add(CoinPool.getCoin(
-				destroyedEnemy.getPositionX() + destroyedEnemy.getWidth() / 2,
-				destroyedEnemy.getPositionY() + destroyedEnemy.getHeight() / 2,
-				value));
-	}
-
-	/**
-	 * Moves falling coins, hands coins touched by the ship to the
-	 * CurrencyManager, updates coins collected in the current run, and recycles coins that leave the screen.
-	 */
-	private void updateCoins() {
-		Set<Coin> recyclable = new HashSet<Coin>();
-		for (Coin coin : this.coins) {
-			coin.update();
-			if (this.lives > 0 && !this.ship.isDestroyed()
-					&& checkCollision(coin, this.ship)) {
-				CurrencyManager.getInstance().addCoins(coin.getValue());
-				this.coinsCollectedThisLevel += coin.getValue();
-				this.coinsCollected += coin.getValue();
-				recyclable.add(coin);
-				this.logger.info("Coin collected, balance: "
-						+ CurrencyManager.getInstance().getCoins());
-			} else if (coin.getPositionY() > this.height) {
-				recyclable.add(coin);
-			}
-		}
-		this.coins.removeAll(recyclable);
-		CoinPool.recycle(recyclable);
+	private void gainCoins(final int value) {
+		CurrencyManager.getInstance().addCoins(value);
+		this.coinsCollectedThisLevel += value;
+		this.coinsCollected += value;
+		this.goldGain.add(value);
+		this.logger.info("Gold +" + value + ", balance: "
+				+ CurrencyManager.getInstance().getCoins());
 	}
 
 	/**
 	 * Undoes this attempt's coin income when the level is restarted, the
-	 * same way score and pending diamonds go back to their starting values,
-	 * and returns coins still falling to the pool instead of dropping them.
+	 * same way score and pending diamonds go back to their starting values.
 	 * Never takes more than the current balance, so it can't go negative.
 	 */
 	private void refundCoinsCollectedThisLevel() {
@@ -1430,28 +1425,7 @@ public class GameScreen extends Screen {
 		this.coinsCollected = Math.max(0,
 				this.coinsCollected - this.coinsCollectedThisLevel);
 		this.coinsCollectedThisLevel = 0;
-		CoinPool.recycle(this.coins);
-		this.coins.clear();
-	}
-
-	/**
-	 * Collects every coin still on screen at once, used when the level is
-	 * cleared so drops from the last enemies aren't lost.
-	 */
-	private void collectRemainingCoins() {
-		if (this.coins.isEmpty())
-			return;
-		int total = 0;
-		for (Coin coin : this.coins)
-			total += coin.getValue();
-		CurrencyManager.getInstance().addCoins(total);
-		this.coinsCollectedThisLevel += total;
-		this.coinsCollected += total;
-		this.logger.info("Level cleared, collected " + total
-				+ " remaining coins, balance: "
-				+ CurrencyManager.getInstance().getCoins());
-		CoinPool.recycle(this.coins);
-		this.coins.clear();
+		this.goldGain.clear();
 	}
 
 	/**
@@ -1544,58 +1518,29 @@ public class GameScreen extends Screen {
 	}
 
 	/**
-	 * While a score boost is on, the normal points popup shows the base
-	 * points and a second popup with the extra points follows a moment
-	 * later, a little lower (Team CS). The score itself already includes
-	 * the extra points.
-	 *
-	 * @param enemy
-	 *            Enemy that was just destroyed.
-	 * @param points
-	 *            Base points the enemy was worth.
-	 * @param bonusShip
-	 *            Whether it is the bonus ship (uses its own popup style).
-	 */
-	private void queueScoreBoostPopup(final Entity enemy, final int points,
-									  final boolean bonusShip) {
-		int extra = this.items.scoreBonus(points);
-		if (extra <= 0)
-			return;
-		this.scoreBoostPopups.add(new long[] {
-				System.currentTimeMillis() + SCORE_BOOST_POPUP_DELAY,
-				enemy.getPositionX() + enemy.getWidth() / 2,
-				enemy.getPositionY() + enemy.getHeight() / 2
-						+ SCORE_BOOST_POPUP_OFFSET_Y, extra,
-				bonusShip ? 1 : 0 });
-	}
-
-	/** Shows the queued score boost popups whose time has come (Team CS). */
-	private void showScoreBoostPopups() {
-		long now = System.currentTimeMillis();
-		Iterator<long[]> iterator = this.scoreBoostPopups.iterator();
-		while (iterator.hasNext()) {
-			long[] popup = iterator.next();
-			if (popup[0] > now)
-				continue;
-			if (popup[4] == 1)
-				this.pointsEffect.spawnBonus((int) popup[1], (int) popup[2],
-						(int) popup[3]);
-			else
-				this.pointsEffect.spawn((int) popup[1], (int) popup[2],
-						(int) popup[3]);
-			iterator.remove();
-		}
-	}
-
-	/**
 	 * Takes this frame's item events (Team CS) so they don't pile up. The
 	 * item system logs them itself; sound and effects can hook in here.
 	 */
 	private void handleItemEvents() {
 		for (ItemEvent event : this.items.drainEvents()) {
+			if (event.type == EventType.ITEM_COLLECTED) {
+				// Catching an item is worth points too (pickup.score).
+				int points = this.items.scoreFor(this.items.pickupScore());
+				this.score += points;
+				this.scoreGain.add(points);
+			}
 			if (event.type == EventType.ITEM_COLLECTED
 					|| event.type == EventType.ITEM_USED)
 				ItemSounds.play(event.itemId);
+			// A freeze that starts, or restarts a running one, sends a
+			// shockwave from the ship and holds every enemy on the field.
+			// A freeze only put away in a slot does neither.
+			if (event.type == EventType.EFFECT_STARTED
+					&& "freeze".equals(event.itemId)) {
+				this.freezeWave.trigger((int) playerCenterX(),
+						(int) playerCenterY());
+				this.enemyManager.holdAllForFreeze();
+			}
 		}
 	}
 
@@ -1647,6 +1592,10 @@ public class GameScreen extends Screen {
 	 * @return Result of the collision test.
 	 */
 	private boolean checkCollision(final Entity a, final Entity b) {
+		// Bullets are tested by the shape they are drawn in, turned to
+		// where they fly, so diagonal shots hit only what they touch.
+		if (a instanceof Hit.Shaped || b instanceof Hit.Shaped)
+			return Hit.touches(a, b);
 		// Calculate center point of the entities in both axis.
 		int centerAX = a.getPositionX() + a.getWidth() / 2;
 		int centerAY = a.getPositionY() + a.getHeight() / 2;

@@ -145,7 +145,7 @@ public final class TwoHitEnemyTest {
         check(bullets(screen).isEmpty(), "Nonlethal bullet consumed");
         check(screen.getGameState().getScore() == 0, "No score for first hit");
         check(screen.getGameState().getShipsDestroyed() == 0, "No kill for first hit");
-        check(((Set<?>) get(screen, "coins")).isEmpty(), "No coin for first hit");
+        check((Integer) get(screen, "coinsCollectedThisLevel") == 0, "No coin for first hit");
         check(Core.getAchievementManager().getTotalEnemiesKilled() == killsBefore,
             "No achievement progress for first hit");
         call(screen, "manageCollisions");
@@ -153,7 +153,7 @@ public final class TwoHitEnemyTest {
         while (!tank.isDestroyed()) shoot(screen, tank);
         check(screen.getGameState().getScore() == tank.getPointValue(), "One score reward");
         check(screen.getGameState().getShipsDestroyed() == 1, "One kill");
-        check(((Set<?>) get(screen, "coins")).size() == 1, "One coin reward");
+        check((Integer) get(screen, "coinsCollectedThisLevel") == 1, "One coin reward, banked at once");
         check(Core.getAchievementManager().getTotalEnemiesKilled() == killsBefore + 1,
             "One achievement increment");
         shoot(screen, tank);

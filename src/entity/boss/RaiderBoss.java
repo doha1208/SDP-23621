@@ -7,6 +7,7 @@ import java.util.List;
 import java.util.Random;
 
 import engine.DrawManager;
+import entity.Damage;
 import entity.Entity;
 import entity.enemy.EnemyType;
 import entity.enemy.SpawnRequest;
@@ -20,7 +21,7 @@ import entity.enemy.SpawnRequest;
  * and summons enemy formations (normal, shooter, bat).</li>
  * <li>Charge: a warning lane, then it charges down spraying bullets to
  * both sides, leaves at the bottom and comes back in from the top.</li>
- * <li>Drones: for a few seconds homing drones come in from every side;
+ * <li>Drones: for a few seconds homing drones drop in from the top;
  * they chase the player for a while, then fly straight on and leave.</li>
  * </ol>
  * After each patrol it uses charge or drones, never the same one twice in a
@@ -67,7 +68,8 @@ public final class RaiderBoss extends AbstractBoss {
 	private static final Color SHINE = new Color(235, 255, 240);
 
 	private final int maxHealth;
-	private int health;
+	/** Health left; fractional because of bullet power damage. */
+	private double health;
 	private int flash;
 	private double x;
 	private double y;
@@ -237,27 +239,12 @@ public final class RaiderBoss extends AbstractBoss {
 		}
 	}
 
+	/** Drones only drop in along the top edge, never from the sides or below. */
 	private void spawnDrone(final double playerX, final double playerY) {
 		double sx = 0;
-		double sy = 0;
+		double sy = this.top + HomingDrone.SIZE;
 		for (int attempt = 0; attempt < 12; attempt++) {
-			int side = this.random.nextInt(4);
-			double alongX = 10 + this.random.nextDouble() * (this.width - 20);
-			double alongY = this.top + 20 + this.random.nextDouble()
-					* (this.height - this.top - 60);
-			if (side == 0) {
-				sx = -HomingDrone.SIZE;
-				sy = alongY;
-			} else if (side == 1) {
-				sx = this.width + HomingDrone.SIZE;
-				sy = alongY;
-			} else if (side == 2) {
-				sx = alongX;
-				sy = this.top + HomingDrone.SIZE;
-			} else {
-				sx = alongX;
-				sy = this.height + HomingDrone.SIZE;
-			}
+			sx = 10 + this.random.nextDouble() * (this.width - 20);
 			if (Math.hypot(sx - playerX, sy - playerY) >= DRONE_SAFE_DISTANCE)
 				break;
 		}
@@ -278,7 +265,7 @@ public final class RaiderBoss extends AbstractBoss {
 		for (HomingDrone drone : this.drones) {
 			if (!drone.touches(bullet))
 				continue;
-			if (!drone.takeHit())
+			if (!drone.takeHit(Damage.of(bullet)))
 				return BossHit.damage(drone.getX(), drone.getY());
 			return new BossHit((int) Math.round(this.balance.get(
 					"raider.drones.points")), drone.getX(), drone.getY(),
@@ -287,7 +274,7 @@ public final class RaiderBoss extends AbstractBoss {
 		if (!bodyOnScreen() || !BossHazard.overlaps(this.x, this.y, WIDTH,
 				HEIGHT, bullet))
 			return null;
-		this.health--;
+		this.health = Damage.apply(this.health, Damage.of(bullet));
 		this.flash = FLASH_FRAMES;
 		double hitX = bullet.getPositionX() + bullet.getWidth() / 2.0;
 		if (this.health > 0)
@@ -498,7 +485,7 @@ public final class RaiderBoss extends AbstractBoss {
 
 	@Override
 	public int getHealth() {
-		return this.health;
+		return Damage.whole(this.health);
 	}
 
 	@Override

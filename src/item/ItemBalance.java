@@ -29,11 +29,19 @@ final class ItemBalance {
     final double spreadDropDecay;
     /** Bullet power (Team Entities): extra share of the base fire rate (log2 curve) plus one pierce every pierceEvery stacks. */
     final double bulletPowerFireBonus, bulletPowerDropDecay;
+    /** Bullet power (Team Entities): extra damage per hit for each stack, on top of 1. */
+    final double bulletPowerDamagePerStack;
     final int bulletPowerMaxStacks, bulletPowerPierceEvery;
     /** Spread shot geometry (Team Entities): front gap px, diagonal and wide diagonal sideways px per frame. */
     final int spreadFrontGap, spreadDiagonal, spreadWideDiagonal;
     /** true: an upgrade's drop decay counts the stacks of all upgrades together, not just its own (Team Entities). */
     final boolean sharedUpgradeDecay;
+    /**
+     * Upgrade balance (Team Entities): when an upgrade drops, each upgrade's pick weight is multiplied by
+     * this once per stack it is behind the upgrade the player has most of, so the lagging one comes more
+     * often and the pull grows with the gap. 1 turns it off.
+     */
+    final double upgradeBalanceBoost;
     /** Own per-kill chance for upgrades, rolled apart from basic items; null keeps one shared roll (Team Entities). */
     final Double upgradeDropProbability;
     /**
@@ -49,6 +57,8 @@ final class ItemBalance {
     final int shopBoostPriceCoins, shopScoreBoostPriceCoins;
 
     final int maxLives, lifeCapBonusScore;
+    /** Points for catching an item (Team Entities). */
+    final int pickupScore;
 
     final double regularDropProbability, specialDropProbability;
     /** itemId → weight. Keeps registration order. */
@@ -113,6 +123,9 @@ final class ItemBalance {
         spreadDiagonal = positiveInt(settings, "spread.diagonalSpeedX", 3);
         spreadWideDiagonal = positiveInt(settings, "spread.wideDiagonalSpeedX", 6);
         bulletPowerFireBonus = positiveDouble(settings, "bulletPower.fireBonus", 0.35);
+        bulletPowerDamagePerStack = number(settings, "bulletPower.damagePerStack", 0);
+        if (bulletPowerDamagePerStack < 0)
+            throw invalid("bulletPower.damagePerStack", bulletPowerDamagePerStack, ">= 0");
         bulletPowerMaxStacks = positiveInt(settings, "bulletPower.maxStacks", 6);
         bulletPowerPierceEvery = positiveInt(settings, "bulletPower.pierceEvery", 2);
         bulletPowerDropDecay = probability(settings, "bulletPower.dropDecay", 0.7);
@@ -126,9 +139,13 @@ final class ItemBalance {
 
         maxLives = positiveInt(settings, "life.maxLives", 3);
         lifeCapBonusScore = nonNegativeInt(settings, "life.capBonusScore", 200);
+        pickupScore = nonNegativeInt(settings, "pickup.score", 0);
 
         regularDropProbability = probability(settings, "drop.regular.probability", 0.15);
         sharedUpgradeDecay = flag(settings, "drop.upgradeDecay.shared", false);
+        upgradeBalanceBoost = number(settings, "drop.upgradeBalance.boost", 1.0);
+        if (upgradeBalanceBoost < 1)
+            throw invalid("drop.upgradeBalance.boost", upgradeBalanceBoost, ">= 1");
         upgradeDropProbability = raw(settings, "drop.upgrade.probability") == null ? null
             : probability(settings, "drop.upgrade.probability", 0);
         upgradeFloors = new int[MAX_FLOOR_LEVEL + 1];

@@ -14,7 +14,7 @@ import engine.DrawManager.SpriteType;
  * @author <a href="mailto:RobertoIA1987@gmail.com">Roberto Izquierdo Amo</a>
  * 
  */
-public class Bullet extends Entity {
+public class Bullet extends Entity implements Hit.Shaped {
 	/** Dimensions of an ordinary player or enemy bullet. */
 	public static final int DEFAULT_WIDTH = 6;
 	public static final int DEFAULT_HEIGHT = 10;
@@ -28,6 +28,10 @@ public class Bullet extends Entity {
 	private int speedX;
 	/** Extra enemies this bullet may pass through (pierce item, Team CS). */
 	private int pierce;
+	/** Damage per hit; 1 plus the bullet power bonus (Team Entities). */
+	private double damage = 1;
+	/** Bullet power stacks as a share of the most, 0 to 1; tints it blue. */
+	private double power;
 	/**
 	 * Whether the bullet goes on through every enemy it overlaps, like the
 	 * big-bullet ship's shots (Team CS). Set per ship, not by bullet size.
@@ -166,6 +170,49 @@ public class Bullet extends Entity {
 	}
 
 	/**
+	 * Sets the damage each hit deals (Team Entities - bullet power).
+	 *
+	 * @param damage
+	 *            Damage per hit; values below 1 count as 1.
+	 */
+	public final void setDamage(final double damage) {
+		this.damage = Math.max(1, damage);
+	}
+
+	/** @return Damage each hit deals, 1 or more. */
+	public final double getDamage() {
+		return this.damage;
+	}
+
+	/**
+	 * Sets how far the bullet power item has gone (Team Entities), so the
+	 * bullet can be drawn bluer as it gets stronger.
+	 *
+	 * @param power
+	 *            Stacks as a share of the most, 0 to 1.
+	 */
+	public final void setPower(final double power) {
+		this.power = Math.max(0, Math.min(1, power));
+	}
+
+	/**
+	 * Tests the bullet as drawn (Team Entities): its rectangle turned to
+	 * where it flies, so diagonal shots hit what they look like they hit.
+	 */
+	@Override
+	public boolean touchesBox(final double x, final double y,
+			final double boxWidth, final double boxHeight) {
+		return Hit.turnedBox(this.positionX + this.width / 2.0,
+				this.positionY + this.height / 2.0, this.speedX, this.speed,
+				this.width / 2.0, this.height / 2.0, x, y, boxWidth, boxHeight);
+	}
+
+	/** @return Bullet power share, 0 (none) to 1 (full). */
+	public final double getPower() {
+		return this.power;
+	}
+
+	/**
 	 * Records a hit on an enemy (Team CS - pierce item). A piercing bullet
 	 * keeps overlapping the enemy it went through for a few frames, so the
 	 * same enemy is never hit twice.
@@ -199,6 +246,8 @@ public class Bullet extends Entity {
 	/** Forgets pierce state, for a bullet reused from the pool. */
 	final void resetHits() {
 		this.pierce = 0;
+		this.damage = 1;
+		this.power = 0;
 		this.piercing = false;
 		this.hitTargets.clear();
 		this.hitThisFrame = false;

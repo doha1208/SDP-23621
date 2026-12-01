@@ -4,6 +4,7 @@ import java.awt.Color;
 
 import engine.DrawManager;
 import entity.Entity;
+import entity.Hit;
 
 /**
  * A rectangular danger zone: first a harmless warning, then an active
@@ -152,9 +153,15 @@ public final class BossHazard {
 		}
 	}
 
-	/** @return True if the rectangle and the entity's box overlap. */
+	/**
+	 * @return True if the rectangle and the entity touch. A bullet counts
+	 *         by the shape it is drawn in (see {@link Hit}), anything else by
+	 *         its box.
+	 */
 	static boolean overlaps(final double x, final double y, final double width,
 			final double height, final Entity entity) {
+		if (entity instanceof Hit.Shaped)
+			return Hit.touches(x, y, width, height, entity);
 		return x < entity.getPositionX() + entity.getWidth()
 				&& entity.getPositionX() < x + width
 				&& y < entity.getPositionY() + entity.getHeight()

@@ -21,6 +21,8 @@ public final class InputManager implements KeyListener, MouseMotionListener, Mou
 	private static boolean[] keys;
 	/** Singleton instance of the class. */
 	private static InputManager instance;
+	/** Window scale; mouse positions are divided by it to match the game. */
+	private volatile double scale = 1;
 	/** Current mouse X position. */
 	private volatile int mouseX;
 	/** Current mouse Y position. */
@@ -97,6 +99,21 @@ public final class InputManager implements KeyListener, MouseMotionListener, Mou
 	}
 
 	/**
+	 * Sets how much bigger the window shows the game, so mouse positions
+	 * can be turned back into game coordinates.
+	 *
+	 * @param windowScale Window scale, 1 or more.
+	 */
+	public void setScale(final double windowScale) {
+		this.scale = windowScale > 0 ? windowScale : 1;
+	}
+
+	/** @return A window position turned into a game position. */
+	private int unscale(final int position) {
+		return (int) Math.floor(position / this.scale);
+	}
+
+	/**
 	 * Returns the current mouse X position.
 	 *
 	 * @return Current mouse X position.
@@ -131,8 +148,8 @@ public final class InputManager implements KeyListener, MouseMotionListener, Mou
 	 */
 	@Override
 	public void mouseMoved(final MouseEvent e) {
-		mouseX = e.getX();
-		mouseY = e.getY();
+		mouseX = unscale(e.getX());
+		mouseY = unscale(e.getY());
 		isMoved = true;
 
 	}
@@ -173,8 +190,8 @@ public final class InputManager implements KeyListener, MouseMotionListener, Mou
 	 */
 	@Override
 	public void mousePressed(final MouseEvent e) {
-		mouseX = e.getX();
-		mouseY = e.getY();
+		mouseX = unscale(e.getX());
+		mouseY = unscale(e.getY());
 		isClick = true;
 		if (e.getButton() == MouseEvent.BUTTON1)
 			this.leftMousePressed = true;
@@ -187,8 +204,8 @@ public final class InputManager implements KeyListener, MouseMotionListener, Mou
 	@Override
 	public void mouseReleased(final MouseEvent e) {
 		isClick = false;
-		mouseX = e.getX();
-		mouseY = e.getY();
+		mouseX = unscale(e.getX());
+		mouseY = unscale(e.getY());
 		if (e.getButton() == MouseEvent.BUTTON1)
 			this.leftMousePressed = false;
 	}
